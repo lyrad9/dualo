@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256">
+  <circle cx="90" cy="154" r="50" fill="none" stroke="#000" stroke-width="26"/>
+  <rect x="168" y="40" width="50" height="177" rx="16" fill="#000"/>
+  <text x="276" y="170" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="124" letter-spacing="-3">Dualo</text>
+</svg>

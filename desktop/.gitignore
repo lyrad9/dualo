@@ -1,0 +1,5 @@
+src-tauri/target/
+src-tauri/node/
+src-tauri/gen/
+src-tauri/uxplay/
+src-tauri/cloudflared/

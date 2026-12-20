@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="1786" viewBox="0 0 1600 1786"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="1786" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Dualo — tour 2</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <rect x="44" y="40" width="60" height="176" rx="18" fill="#000"/>
+  <path d="M124 54 H140 A74 74 0 0 1 140 202 H124" fill="none" stroke="#000" stroke-width="28"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" x="90" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <rect x="44" y="40" width="60" height="176" rx="18" fill="#000"/>
+  <path d="M124 54 H140 A74 74 0 0 1 140 202 H124" fill="none" stroke="#000" stroke-width="28"/>
+  <text x="276" y="170" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="124" letter-spacing="-3">Dualo</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <rect x="44" y="40" width="60" height="176" rx="18" fill="#000"/>
+  <path d="M124 54 H140 A74 74 0 0 1 140 202 H124" fill="none" stroke="#000" stroke-width="28"/>
+</svg>
+</g><text x="122" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <rect x="44" y="40" width="60" height="176" rx="18" fill="#000"/>
+  <path d="M124 54 H140 A74 74 0 0 1 140 202 H124" fill="none" stroke="#000" stroke-width="28"/>
+</svg>
+</g><text x="196" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <rect x="44" y="40" width="60" height="176" rx="18" fill="#000"/>
+  <path d="M124 54 H140 A74 74 0 0 1 140 202 H124" fill="none" stroke="#000" stroke-width="28"/>
+</svg>
+</g><text x="246" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · D en deux pièces (tour 1)</text><text x="90.0" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">La piste A du tour 1, pour comparer : barre</text><text x="90.0" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">= téléphone, courbe = écran.</text><rect x="562.667" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#161616" stroke-width="2"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <rect x="40" y="40" width="58" height="176" rx="18" fill="#000"/>
+  <path d="M114 40 H132 A88 88 0 0 1 132 216 H114 Z" fill="#000"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" x="592.667" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <rect x="40" y="40" width="58" height="176" rx="18" fill="#000"/>
+  <path d="M114 40 H132 A88 88 0 0 1 132 216 H114 Z" fill="#000"/>
+  <text x="276" y="170" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="124" letter-spacing="-3">Dualo</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <rect x="40" y="40" width="58" height="176" rx="18" fill="#000"/>
+  <path d="M114 40 H132 A88 88 0 0 1 132 216 H114 Z" fill="#000"/>
+</svg>
+</g><text x="624.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <rect x="40" y="40" width="58" height="176" rx="18" fill="#000"/>
+  <path d="M114 40 H132 A88 88 0 0 1 132 216 H114 Z" fill="#000"/>
+</svg>
+</g><text x="698.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <rect x="40" y="40" width="58" height="176" rx="18" fill="#000"/>
+  <path d="M114 40 H132 A88 88 0 0 1 132 216 H114 Z" fill="#000"/>
+</svg>
+</g><text x="748.667" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · D plein</text><text x="592.6666666666667" y="808" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#161616" letter-spacing="1.5">RECOMMENDED</text><text x="592.6666666666667" y="842" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Le même D, mais plein : deux pièces qui</text><text x="592.6666666666667" y="868" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">s&#x27;emboîtent.</text><rect x="1065.33" y="150" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <circle cx="90" cy="154" r="50" fill="none" stroke="#000" stroke-width="26"/>
+  <rect x="168" y="40" width="50" height="177" rx="16" fill="#000"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" x="1095.33" y="514" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <circle cx="90" cy="154" r="50" fill="none" stroke="#000" stroke-width="26"/>
+  <rect x="168" y="40" width="50" height="177" rx="16" fill="#000"/>
+  <text x="276" y="170" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="124" letter-spacing="-3">Dualo</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="660" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <circle cx="90" cy="154" r="50" fill="none" stroke="#000" stroke-width="26"/>
+  <rect x="168" y="40" width="50" height="177" rx="16" fill="#000"/>
+</svg>
+</g><text x="1127.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="692" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <circle cx="90" cy="154" r="50" fill="none" stroke="#000" stroke-width="26"/>
+  <rect x="168" y="40" width="50" height="177" rx="16" fill="#000"/>
+</svg>
+</g><text x="1201.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="708" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <circle cx="90" cy="154" r="50" fill="none" stroke="#000" stroke-width="26"/>
+  <rect x="168" y="40" width="50" height="177" rx="16" fill="#000"/>
+</svg>
+</g><text x="1251.33" y="744" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="780" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · d minuscule</text><text x="1095.3333333333335" y="814" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Un d minuscule : le rond et la barre (le</text><text x="1095.3333333333335" y="840" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">téléphone) côte à côte.</text><rect x="60" y="952" width="474.667" height="774" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="992" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <path d="M120 30 A80 80 0 0 0 120 190 Z" fill="#000"/>
+  <path d="M136 66 A80 80 0 0 1 136 226 Z" fill="#000"/>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" x="90" y="1316" width="414.667" height="120" preserveAspectRatio="xMidYMid meet">
+  <path d="M120 30 A80 80 0 0 0 120 190 Z" fill="#000"/>
+  <path d="M136 66 A80 80 0 0 1 136 226 Z" fill="#000"/>
+  <text x="276" y="170" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="124" letter-spacing="-3">Dualo</text>
+</svg>
+</g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="1462" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <path d="M120 30 A80 80 0 0 0 120 190 Z" fill="#000"/>
+  <path d="M136 66 A80 80 0 0 1 136 226 Z" fill="#000"/>
+</svg>
+</g><text x="122" y="1546" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="1494" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <path d="M120 30 A80 80 0 0 0 120 190 Z" fill="#000"/>
+  <path d="M136 66 A80 80 0 0 1 136 226 Z" fill="#000"/>
+</svg>
+</g><text x="196" y="1546" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="1510" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <path d="M120 30 A80 80 0 0 0 120 190 Z" fill="#000"/>
+  <path d="M136 66 A80 80 0 0 1 136 226 Z" fill="#000"/>
+</svg>
+</g><text x="246" y="1546" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="1582" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">D · Les deux moitiés</text><text x="90.0" y="1616" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">Un cercle coupé en deux moitiés décalées :</text><text x="90.0" y="1642" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">l&#x27;échange, l&#x27;aller-retour.</text></svg>

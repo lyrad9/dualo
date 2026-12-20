@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256">
+  <path d="M120 30 A80 80 0 0 0 120 190 Z" fill="#000"/>
+  <path d="M136 66 A80 80 0 0 1 136 226 Z" fill="#000"/>
+  <text x="276" y="170" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="124" letter-spacing="-3">Dualo</text>
+</svg>

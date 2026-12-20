@@ -1,0 +1,13 @@
+{
+  "name": "dualo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Relie ton iPhone et ton PC : parcours, lis et échange tes fichiers dans les deux sens.",
+  "workspaces": ["agent", "web"],
+  "scripts": {
+    "build": "npm run build -w web",
+    "start": "node agent/src/main.ts",
+    "dev:web": "npm run dev -w web",
+    "typecheck": "npm run typecheck -w agent && npm run typecheck -w web"
+  }
+}

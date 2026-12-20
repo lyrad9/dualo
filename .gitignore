@@ -1,0 +1,31 @@
+# Dépendances
+node_modules/
+
+# Fichiers générés (reconstruits par les scripts de build)
+agent/public/
+dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+mobile/.expo/
+mobile/ios/
+mobile/android/
+
+# Binaires embarqués dans l'app Windows (copiés au build)
+desktop/src-tauri/node/
+desktop/src-tauri/uxplay/
+desktop/src-tauri/cloudflared/
+
+# Caméra virtuelle : dépôt tiers (smourier/VCamSample) avec son propre git, et ses sorties de build
+webcam/VCamSample/
+webcam/packages/
+
+# Journaux, sorties de tests, sauvegardes
+*.log
+*.bak
+probe-demarrage.txt
+
+# Système / éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

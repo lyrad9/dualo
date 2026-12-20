@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dualo</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #f6f7fb; --fg: #0b1020; --muted: #5d6478; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0b1020; --fg: #eef1f8; --muted: #a3abc2; } }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: var(--bg); color: var(--fg); font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+      }
+      svg { width: 72px; height: 72px; animation: pulse 1.6s ease-in-out infinite; }
+      p { margin: 0; color: var(--muted); font-size: 14px; }
+      @keyframes pulse { 50% { transform: scale(0.92); opacity: 0.75; } }
+      @media (prefers-reduced-motion: reduce) { svg { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 256 256" aria-hidden="true">
+      <path fill="#14D9C4" d="M101 36 H57 C44.9 36 35 45.9 35 58 V198 C35 210.1 44.9 220 57 220 H101 L69 188 V68 Z" />
+      <path fill="#2E5BFF" d="M125 36 H129 A92 92 0 0 1 129 220 H125 L93 188 H129 A58 60 0 0 0 129 68 H93 Z" />
+    </svg>
+    <p id="msg">Démarrage de Dualo…</p>
+    <script>
+      // The agent serves the real interface on localhost:4747; wait for it, then go there.
+      const target = "http://localhost:4747/" + location.hash;
+      let tries = 0;
+      async function wait() {
+        try {
+          await fetch("http://localhost:4747/api/status", { mode: "no-cors", cache: "no-store" });
+          location.replace(target);
+        } catch {
+          if (++tries === 40) document.getElementById("msg").textContent = "Dualo met du temps à démarrer… (port 4747 occupé ?)";
+          setTimeout(wait, 400);
+        }
+      }
+      wait();
+    </script>
+  </body>
+</html>

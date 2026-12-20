@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Dualo",
+    "slug": "dualo",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.lyrad.dualo",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Dualo se connecte à ton PC sur le Wi-Fi.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSAllowsArbitraryLoads": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Dualo utilise l'appareil photo pour scanner le QR code affiché sur ton PC."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Dualo montre tes photos et vidéos sur ton PC, quand tu le demandes.",
+          "savePhotosPermission": "Dualo enregistre dans ta galerie les photos reçues du PC."
+        }
+      ],
+      "expo-sharing",
+      "expo-audio"
+    ],
+    "scheme": "dualo"
+  }
+}
