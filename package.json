@@ -3,11 +3,17 @@
   "private": true,
   "version": "0.1.0",
   "description": "Relie ton iPhone et ton PC : parcours, lis et échange tes fichiers dans les deux sens.",
-  "workspaces": ["agent", "web"],
+  "workspaces": [
+    "apps/agent",
+    "apps/interface"
+  ],
   "scripts": {
-    "build": "npm run build -w web",
-    "start": "node agent/src/main.ts",
-    "dev:web": "npm run dev -w web",
-    "typecheck": "npm run typecheck -w agent && npm run typecheck -w web"
-  }
+    "build": "npm run build -w apps/interface",
+    "start": "node apps/agent/src/main.ts",
+    "dev:interface": "npm run dev -w apps/interface",
+    "typecheck": "npm run typecheck -w apps/agent && npm run typecheck -w apps/interface",
+    "desktop:build": "npm run build --prefix apps/desktop",
+    "mobile:start": "npm start --prefix apps/mobile"
+  },
+  "license": "GPL-3.0-only"
 }

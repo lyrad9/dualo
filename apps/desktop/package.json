@@ -1,0 +1,16 @@
+{
+  "name": "dualo-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "prepare-agent": "npm run build --prefix ../.. && npm run bundle --prefix ../agent && node scripts/copy-node.mjs",
+    "dev": "npm run prepare-agent && tauri dev",
+    "build": "npm run prepare-agent && tauri build",
+    "icons": "tauri icon ../../packages/brand/kit/icons/dualo-symbol-1024.png"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli-win32-x64-msvc": "^2.12.6"
+  },
+  "license": "GPL-3.0-only"
+}

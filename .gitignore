@@ -2,30 +2,33 @@
 node_modules/
 
 # Fichiers générés (reconstruits par les scripts de build)
-agent/public/
+apps/agent/public/
 dist/
-desktop/src-tauri/target/
-desktop/src-tauri/gen/
-mobile/.expo/
-mobile/ios/
-mobile/android/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/mobile/.expo/
+apps/mobile/ios/
+apps/mobile/android/
 
 # Binaires embarqués dans l'app Windows (copiés au build)
-desktop/src-tauri/node/
-desktop/src-tauri/uxplay/
-desktop/src-tauri/cloudflared/
+apps/desktop/src-tauri/node/
+apps/desktop/src-tauri/uxplay/
+apps/desktop/src-tauri/cloudflared/
 
 # Caméra virtuelle : dépôt tiers (smourier/VCamSample) avec son propre git, et ses sorties de build
-webcam/VCamSample/
-webcam/packages/
+tools/windows/webcam/VCamSample/
+tools/windows/webcam/packages/
 
 # Journaux, sorties de tests, sauvegardes
 *.log
 *.bak
-probe-demarrage.txt
+tools/windows/probe-demarrage.txt
 
 # Système / éditeurs
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+# Notes internes (non publiées)
+docs/NOTES-COMPTE-APPLE.md
