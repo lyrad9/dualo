@@ -1,7 +1,12 @@
+import type { Features, Os } from "./os";
+
 export type Kind = "folder" | "image" | "video" | "audio" | "document" | "archive" | "code" | "other";
 export type Entry = { name: string; path: string; kind: Kind; size: number; mtime: number; ext: string; meta?: string };
 export type Root = { id: string; name: string; path?: string };
-export type Status = { app: string; version: string; deviceName: string; authorized: boolean; local: boolean; ffmpeg: boolean };
+export type Status = { app: string; version: string; deviceName: string; authorized: boolean; local: boolean; ffmpeg: boolean; os?: Os; features?: Features; setup?: boolean };
+export type ComponentId = "firewall" | "ffmpeg" | "webcam" | "screen" | "uxplay" | "cloudflared";
+export type Component = { id: ComponentId; state: "installed" | "present" | "absent" | "unavailable"; detail: string; size: number; admin: boolean; removable: boolean };
+export type SetupJob = { running: boolean; doing: ComponentId[]; results: Partial<Record<ComponentId, string>> };
 export type Listing = { root: Root; path: string; entries: Entry[] };
 export type VideoInfo = { info: { duration: number; vcodec: string | null; acodec: string | null; width: number; height: number }; direct: boolean };
 export type Settings = { roots: Required<Root>[]; autostart: boolean; remoteControl: boolean; clipboard: boolean; port: number; deviceName: string; addresses: string[] };
@@ -124,6 +129,10 @@ export const api = {
   history: (p: Record<string, string>) => call<HistoryPage>("GET", `/api/history?${q(Object.fromEntries(Object.entries(p).filter(([, v]) => v)))}`),
   clearHistory: () => call<{ ok: boolean }>("POST", "/api/history/clear"),
   revealTransfer: (id: number) => call<{ ok: boolean }>("POST", "/api/history/reveal", { id }),
+  components: () => call<{ components: Component[] }>("GET", "/api/components"),
+  setupJob: () => call<SetupJob>("GET", "/api/components/job"),
+  installComponents: (ids: ComponentId[]) => call<SetupJob>("POST", "/api/components/install", { ids }),
+  removeComponent: (id: ComponentId) => call<SetupJob>("POST", "/api/components/remove", { id }),
   firewall: () => call<{ missing: string[] }>("GET", "/api/firewall"),
   firewallAllow: () => call<{ missing: string[] }>("POST", "/api/firewall/allow"),
   iphoneNotify: () => call<IphoneNotify>("GET", "/api/iphonenotify"),
@@ -164,6 +173,9 @@ export const fileUrl = (root: string, path: string, download = false) =>
   `/api/file?${q({ root, path, ...(download ? { download: "1" } : {}) })}`;
 export const thumbUrl = (root: string, path: string, mtime: number) =>
   `/api/thumb?${q({ root, path, v: String(Math.floor(mtime)) })}`;
+
+/** Preview of a transferred photo or video still on the PC (seen on the PC only). */
+export const transferThumb = (id: number) => `/api/history/thumb?${q({ id: String(id) })}`;
 
 export const phoneUrl = {
   thumb: (src: string) => `/api/phone/thumb?${q({ src, ...dev() })}`,

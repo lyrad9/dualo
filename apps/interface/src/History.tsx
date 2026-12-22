@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, FolderSearch, History as HistoryIcon,
 import { toast } from "sonner";
 import { api, formatSize, type HistoryPage, type Transfer } from "./api";
 import { ConfirmDialog } from "./Actions";
+import { words } from "./os";
 import { KIND_FILTERS, Segmented, type KindFilter } from "./controls";
 import { Button, Empty, IconButton, KindIcon, Spinner } from "./ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -76,7 +77,8 @@ export function HistoryPage({ local }: { local: boolean }) {
   const filtered = !!(q || dir !== "all" || kind !== "all" || device !== "all");
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
+    <div className="mx-auto max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
+      <h1 className="display mb-6 hidden text-4xl md:block">Passé entre les deux</h1>
       <div className="flex items-center gap-2">
         <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-sm focus-within:border-brand">
           <Search className="size-4 shrink-0 text-faint" />
@@ -119,11 +121,11 @@ export function HistoryPage({ local }: { local: boolean }) {
           onChange={setDir}
           options={[
             { value: "all", label: "Tout" },
-            { value: "to-phone", label: "Vers l'iPhone" },
+            { value: "to-phone", label: "Vers le téléphone" },
             { value: "to-pc", label: "Vers le PC" },
           ]}
         />
-        <div className="min-w-0 flex-1 overflow-x-auto scrollbar-thin">
+        <div className="-mx-1 -my-1 min-w-0 flex-1 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
           <Segmented label="Type de fichier" value={kind} onChange={setKind} className="flex-nowrap" options={KIND_FILTERS.filter((f) => f.value !== "folder").map((f) => (f.value === "all" ? { ...f, label: "Tous les types" } : f))} />
         </div>
       </div>
@@ -139,7 +141,7 @@ export function HistoryPage({ local }: { local: boolean }) {
           <p className="mt-4 text-xs text-muted-foreground">{page.total} transfert{page.total > 1 ? "s" : ""}</p>
           {groups.map((g) => (
             <section key={g.day} className="mt-5">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground first-letter:uppercase">{g.day}</h2>
+              <h2 className="mb-2 text-[15px] font-semibold first-letter:uppercase">{g.day}</h2>
               <ul className="divide-y divide-line rounded-2xl border border-line bg-panel">
                 {g.items.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 px-4 py-3">
@@ -158,7 +160,7 @@ export function HistoryPage({ local }: { local: boolean }) {
                     </div>
                     {local && t.path ? (
                       <IconButton
-                        label="Afficher dans l'Explorateur"
+                        label={`Afficher dans ${words().files}`}
                         onClick={() => api.revealTransfer(t.id).catch((e) => toast.error((e as Error).message))}
                       >
                         <FolderSearch className="size-4.5" />

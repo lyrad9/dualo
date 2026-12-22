@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { Dict } from "@/content/types";
-import { PLAY_URL, WEB_URL, WINDOWS_URL } from "@/lib/links";
+import { LINUX_URL, MAC_URL, PLAY_URL, WEB_URL, WINDOWS_URL } from "@/lib/links";
 import { Nav } from "./Nav";
 import { Footer } from "./Footer";
 import { AppleIcon, LinuxIcon, PlayIcon, Roll, WindowsIcon } from "./Download";
 
-/* Où mène chaque carte. macOS et Linux n'ont pas encore d'installeur : pas de lien, mention « Bientôt ». */
-const TARGET: Record<string, string | null> = { windows: WINDOWS_URL, macos: null, linux: null, android: PLAY_URL };
+/* Où mène chaque carte. Sans adresse dans lib/links.ts : mention « Bientôt ». */
+const TARGET: Record<string, string | null> = { windows: WINDOWS_URL, macos: MAC_URL, linux: LINUX_URL, android: PLAY_URL };
 
 const LOGO: Record<string, ReactNode> = {
   windows: (
@@ -73,18 +73,20 @@ export function DownloadPage({ d }: { d: Dict }) {
           </div>
 
           {/* Version web */}
-          <div className="relative mt-6 overflow-hidden rounded-[24px] bg-[url(/bg/pilot.webp)] bg-cover bg-center p-8 text-white ring-1 ring-white/10 sm:flex sm:items-center sm:justify-between sm:gap-10 sm:p-10">
+          <div id="web" className="relative mt-6 scroll-mt-28 overflow-hidden rounded-[24px] bg-[url(/bg/pilot.webp)] bg-cover bg-center p-8 text-white ring-1 ring-white/10 sm:flex sm:items-center sm:justify-between sm:gap-10 sm:p-10">
             <div className="max-w-[560px]">
               <h2 className="text-[26px] font-semibold tracking-[-0.02em]">{t.webTitle}</h2>
               <p className="mt-2 text-[16px] leading-relaxed text-white/70">{t.webLead}</p>
             </div>
-            <a href={WEB_URL} rel="noopener" className="btn-secondary !text-brand mt-6 inline-flex h-14 shrink-0 items-center gap-3 rounded-[16px] px-6 text-[16px] font-semibold sm:mt-0">
+            {WEB_URL ? <a href={WEB_URL} rel="noopener" className="btn-secondary !text-brand mt-6 inline-flex h-14 shrink-0 items-center gap-3 rounded-[16px] px-6 text-[16px] font-semibold sm:mt-0">
               <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9.2" />
                 <path d="M2.8 12h18.4M12 2.8c2.6 2.7 3.9 5.7 3.9 9.2s-1.3 6.5-3.9 9.2c-2.6-2.7-3.9-5.7-3.9-9.2S9.4 5.5 12 2.8z" />
               </svg>
               <Roll>{t.webCta}</Roll>
-            </a>
+            </a> : (
+              <span className="mt-6 inline-flex h-14 shrink-0 items-center rounded-[16px] border-[3px] border-dashed border-white/25 px-7 text-[16px] font-semibold text-white/80 sm:mt-0">{t.soon}</span>
+            )}
           </div>
 
           {/* Web ou app */}

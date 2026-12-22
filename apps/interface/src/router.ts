@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 
 /**
  * Hash routes:
- *   #/                     home (shared folders)
+ *   #/                     home (PC: face to face with the phone; phone: the PC's screen and a trackpad)
+ *   #/files                every folder, of the PC and of the phone
+ *   #/share                phone in a browser: what it can give to the PC
  *   #/pc/<rootId>/<path>   explorer
  *   #/pair                 connect an iPhone (PC only)
  *   #/settings             settings (PC only)
@@ -10,6 +12,8 @@ import { useEffect, useState } from "react";
  */
 export type Route =
   | { name: "home" }
+  | { name: "files" }
+  | { name: "share" }
   | { name: "pc"; root: string; path: string }
   | { name: "phone" }
   | { name: "phonefiles"; path: string }
@@ -40,6 +44,10 @@ export function parse(hash: string): Route {
       return parts[1] === "files"
         ? { name: "phonefiles", path: parts.slice(2).map(decodeURIComponent).join("/") }
         : { name: "phone" };
+    case "files":
+      return { name: "files" };
+    case "share":
+      return { name: "share" };
     case "remote":
       return { name: "remote" };
     case "screen":

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, Copy, Maximize, MonitorUp, MonitorX, Settings2 } from "lucide-react";
 import { openStream, pickCodec, type Codec, type Quality, type ScreenInfo } from "./stream";
+import { can } from "./os";
 import { Spinner } from "./ui";
 
 /**
@@ -32,7 +33,7 @@ export function Screen({ onExit }: { onExit: () => void }) {
   const cursorEl = useRef<HTMLDivElement>(null);
   const [codec, setCodec] = useState<Codec>(pickCodec);
   const [quality, setQuality] = useState<Quality>(() => pref("dualo.screen.quality", "high"));
-  const [mode, setMode] = useState<Mode>(() => pref("dualo.screen.mode", "mirror"));
+  const [mode, setMode] = useState<Mode>(() => (can().secondScreen ? pref("dualo.screen.mode", "mirror") : "mirror"));
   const [mirrorScreen, setMirrorScreen] = useState(0);
   const [screens, setScreens] = useState<ScreenInfo | null>(null);
   const [video, setVideo] = useState({ w: 16, h: 9 });
@@ -179,7 +180,7 @@ export function Screen({ onExit }: { onExit: () => void }) {
             {closed ? (
               <>
                 <p className="max-w-md text-white/80">
-                  {closed === "refused" ? "Le PC refuse l'affichage. Active « Piloter ce PC depuis l'iPhone » dans les réglages de Dualo sur le PC." : "La connexion avec le PC s'est interrompue."}
+                  {closed === "refused" ? "Le PC refuse l'affichage. Active « Piloter ce PC depuis le téléphone » dans les réglages de Dualo sur le PC." : "La connexion avec le PC s'est interrompue."}
                 </p>
                 <button className={`${btn} bg-primary`} onClick={() => setRetry((r) => r + 1)}>Réessayer</button>
               </>
@@ -203,7 +204,7 @@ export function Screen({ onExit }: { onExit: () => void }) {
             {([
               ["mirror", "Recopie", Copy],
               ["extend", "Second écran", MonitorUp],
-            ] as const).map(([m, label, Icon]) => (
+            ] as const).filter(([m]) => m === "mirror" || can().secondScreen).map(([m, label, Icon]) => (
               <button
                 key={m}
                 role="radio"

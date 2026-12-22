@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
-import { BellRing, ExternalLink, Lock, LogOut, Moon, Plus, Power, RotateCcw, Terminal, Trash2 } from "lucide-react";
+import {
+  BellRing, Clipboard, ExternalLink, Link, Lock, LogOut, Mic, Moon, Pause, Play, Plus, Power, Presentation, RotateCcw, SkipBack, SkipForward,
+  Terminal, Trash2, Tv, Video, Volume1, Volume2, VolumeX,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api, type QuickAction } from "./api";
 import { ConfirmDialog } from "./Actions";
+import { words } from "./os";
 import { Dictate, OpenLink } from "./LinkAndDictate";
 import { Dialog } from "./Dialog";
+import { Key } from "./Key";
+import { NowPlaying, usePlayer } from "./NowPlaying";
 import { Button, IconButton } from "./ui";
 
 const ICON: Record<QuickAction["kind"], typeof Lock> = {
@@ -18,10 +24,18 @@ const ICON: Record<QuickAction["kind"], typeof Lock> = {
   command: Terminal,
 };
 
-/** Quick commands: one button per action on the PC. The PC itself adds its own commands. */
+const KEY = "h-[104px] sm:h-[116px]";
+const GRID = "grid grid-cols-3 gap-2.5 sm:grid-cols-6";
+
+/** Shorter names, to fit on a key. */
+const SHORT: Partial<Record<QuickAction["kind"], string>> = { ring: "Faire sonner", sleep: "Veille", logoff: "Fermer la session" };
+
+/** The keyboard: one key per action on the PC. The PC itself adds its own keys. */
 export function QuickActionsPage({ local }: { local: boolean }) {
   const [list, setList] = useState<QuickAction[] | null>(null);
   const [asking, setAsking] = useState<QuickAction | null>(null);
+  const [sheet, setSheet] = useState<"link" | "dictate" | null>(null);
+  const player = usePlayer();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ label: "", kind: "open" as "open" | "command", value: "", confirm: false });
 
@@ -41,69 +55,77 @@ export function QuickActionsPage({ local }: { local: boolean }) {
   const builtin = list?.filter((a) => a.builtin) ?? [];
   const mine = list?.filter((a) => !a.builtin) ?? [];
 
-  const Tile = ({ a }: { a: QuickAction }) => {
-    const Icon = ICON[a.kind];
-    const danger = a.kind === "shutdown" || a.kind === "restart";
-    return (
-      <div className="relative">
-        <button
-          onClick={() => (a.confirm ? setAsking(a) : void run(a))}
-          className={`flex w-full flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-5 text-sm font-medium transition active:scale-[0.98] ${
-            danger ? "border-red-500/30 bg-red-500/5 text-red-600 dark:text-red-400" : "border-line bg-card hover:bg-accent"
-          }`}
-        >
-          <Icon className="size-6" />
-          <span className="text-center leading-tight">{a.label}</span>
-        </button>
-        {local && !a.builtin && (
-          <IconButton
-            label={`Supprimer ${a.label}`}
-            className="absolute top-1 right-1 size-7 hover:text-red-500"
-            onClick={async () => setList(await api.deleteAction(a.id))}
-          >
-            <Trash2 className="size-3.5" />
-          </IconButton>
-        )}
-      </div>
-    );
-  };
+  const press = (a: QuickAction) => (a.confirm ? setAsking(a) : void run(a));
+  const playing = player.s?.playing && player.s.stateKnown !== false;
+  const muted = !!player.s?.muted;
+
+  const media = (
+    <>
+      <Key bare tone="ink" icon={SkipBack} iconSize={28} label="Précédent" className={KEY} onClick={() => player.act("prev")} />
+      <Key bare tone="ink" icon={playing ? Pause : Play} iconSize={32} label={playing ? "Pause" : "Lecture"} className={KEY} onClick={() => player.act("playpause")} />
+      <Key bare tone="ink" icon={SkipForward} iconSize={28} label="Suivant" className={KEY} onClick={() => player.act("next")} />
+      <Key icon={Volume1} label="Moins fort" className={KEY} onClick={() => player.act("volume-down")} />
+      <Key icon={VolumeX} label={muted ? "Remettre le son" : "Couper le son"} pressed={muted} className={KEY} onClick={() => player.act("mute")} />
+      <Key icon={Volume2} label="Plus fort" className={KEY} onClick={() => player.act("volume-up")} />
+    </>
+  );
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-5">
-      {!local && (
-        <div className="mb-8 space-y-4">
-          <OpenLink />
-          <Dictate />
-        </div>
-      )}
-      <p className="mb-4 text-sm text-muted-foreground">Un bouton, une action sur le PC. Éteindre, redémarrer et mettre en veille demandent une confirmation.</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {builtin.map((a) => (
-          <Tile key={a.id} a={a} />
-        ))}
-      </div>
-
-      <div className="mt-8 flex items-center justify-between">
-        <h2 className="font-semibold">Mes commandes</h2>
-        {local && (
-          <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setEditing(true)}>
-            Ajouter
-          </Button>
+    <div className="mx-auto max-w-5xl px-4 pt-1 sm:px-7 md:pt-2 animate-rise">
+      <h1 className="display mb-6 hidden text-4xl md:block">Commandes</h1>
+      <div className={local ? "deck" : ""}>
+        {local ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            <NowPlaying player={player} />
+            <div className="grid grid-cols-3 gap-2.5">{media}</div>
+          </div>
+        ) : (
+          <>
+            <NowPlaying player={player} className="mb-3" />
+            <div className={GRID}>
+              {media}
+              <Key icon={Presentation} label="Présentation" tone="aqua" className={KEY} href="#/player" />
+              <Key icon={Video} label="Webcam" className={KEY} href="#/camera" />
+              <Key icon={Tv} label="Second écran" className={KEY} href="#/screen" />
+              <Key icon={Clipboard} label="Presse-papiers" className={KEY} href="#/clipboard" />
+              <Key icon={Link} label="Ouvrir un lien" className={KEY} onClick={() => setSheet("link")} />
+              <Key icon={Mic} label="Dicter" tone="blue" className={KEY} onClick={() => setSheet("dictate")} />
+            </div>
+          </>
         )}
-      </div>
-      {mine.length ? (
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {mine.map((a) => (
-            <Tile key={a.id} a={a} />
+        <div className={`${GRID} mt-2.5`}>
+          {builtin.map((a) => (
+            <Key key={a.id} icon={ICON[a.kind]} label={SHORT[a.kind] ?? a.label} tone={a.kind === "shutdown" ? "red" : "light"} className={KEY} onClick={() => press(a)} />
           ))}
         </div>
-      ) : (
-        <p className="mt-3 text-sm text-muted-foreground">
-          {local
-            ? "Ajoute tes propres boutons : ouvrir un site ou une app, lancer une commande ou un script."
-            : "Aucune pour l'instant : on les ajoute depuis Dualo sur le PC (Commandes › Ajouter)."}
-        </p>
-      )}
+
+        {(local || mine.length > 0) && <h2 className="mt-8 mb-3 text-lg font-semibold tracking-tight">Mes touches</h2>}
+        <div className={GRID}>
+          {mine.map((a) => (
+            <div key={a.id} className="relative">
+              <Key icon={ICON[a.kind]} label={a.label} tone="blue" className={KEY} onClick={() => press(a)} />
+              {local && (
+                <IconButton
+                  label={`Supprimer ${a.label}`}
+                  className="absolute top-2 right-2.5 size-8 text-white/85 hover:bg-white/20 hover:text-white"
+                  onClick={async () => setList(await api.deleteAction(a.id))}
+                >
+                  <Trash2 className="size-4" />
+                </IconButton>
+              )}
+            </div>
+          ))}
+          {local && <Key icon={Plus} label="Ajouter" hint="Site, app ou script" tone="add" className={KEY} onClick={() => setEditing(true)} />}
+        </div>
+        {!local && !mine.length && list && <p className="mt-6 px-1 text-sm text-muted-foreground">Sur le PC, dans Dualo › Commandes, tu peux ajouter tes propres touches : un site, une app, un script.</p>}
+      </div>
+
+      <Dialog open={sheet === "link"} onClose={() => setSheet(null)} title="Ouvrir un lien sur le PC">
+        <OpenLink />
+      </Dialog>
+      <Dialog open={sheet === "dictate"} onClose={() => setSheet(null)} title="Dicter sur le PC">
+        <Dictate />
+      </Dialog>
 
       <ConfirmDialog
         open={!!asking}
@@ -118,7 +140,7 @@ export function QuickActionsPage({ local }: { local: boolean }) {
         <p>{asking?.kind === "shutdown" || asking?.kind === "restart" ? "Le PC s'arrête dans 5 secondes. Les documents non enregistrés seront perdus." : "Le PC va exécuter cette action."}</p>
       </ConfirmDialog>
 
-      <Dialog open={editing} onClose={() => setEditing(false)} title="Nouvelle commande">
+      <Dialog open={editing} onClose={() => setEditing(false)} title="Nouvelle touche">
         <form
           className="space-y-3"
           onSubmit={async (e) => {
@@ -133,7 +155,7 @@ export function QuickActionsPage({ local }: { local: boolean }) {
           }}
         >
           <label className="block text-sm">
-            <span className="text-muted-foreground">Nom du bouton</span>
+            <span className="text-muted-foreground">Nom de la touche</span>
             <input
               required
               maxLength={40}
@@ -151,7 +173,7 @@ export function QuickActionsPage({ local }: { local: boolean }) {
                 onClick={() => setForm({ ...form, kind: k })}
                 className={`rounded-xl border px-3 py-2 ${form.kind === k ? "border-brand bg-brand/10 text-brand" : "border-line"}`}
               >
-                {k === "open" ? "Ouvrir (site, fichier, app)" : "Commande PowerShell"}
+                {k === "open" ? "Ouvrir (site, fichier, app)" : words().shell}
               </button>
             ))}
           </div>
@@ -161,7 +183,7 @@ export function QuickActionsPage({ local }: { local: boolean }) {
               required
               value={form.value}
               onChange={(e) => setForm({ ...form, value: e.target.value })}
-              placeholder={form.kind === "open" ? "https://youtube.com  ou  C:\\…\\app.exe" : "Start-Process notepad"}
+              placeholder={form.kind === "open" ? `https://youtube.com  ou  ${words().app}` : words().example}
               className="mt-1 h-10 w-full rounded-xl border border-line bg-card px-3 font-mono text-base outline-none focus-visible:border-brand md:text-sm"
             />
           </label>

@@ -246,7 +246,7 @@ function VideoView({ source, entry, onEnded }: { source: MediaSource; entry: Ent
           ) : (
             <>
               <Spinner className="size-7 text-white/70" />
-              <p className="text-sm text-white/60">{state === "converting" ? "Préparation de la vidéo pour ce navigateur (copie depuis l'iPhone si besoin)…" : "Chargement…"}</p>
+              <p className="text-sm text-white/60">{state === "converting" ? "Préparation de la vidéo pour ce navigateur (copie depuis le téléphone si besoin)…" : "Chargement…"}</p>
             </>
           )}
         </div>

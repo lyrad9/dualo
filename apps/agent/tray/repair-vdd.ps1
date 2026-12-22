@@ -38,7 +38,8 @@ public static class DualoVdd2 {
 "@
 
 Write-Output "== 1. Retrait des périphériques Root\MttVDD existants"
-$devs = Get-PnpDevice -Class Display -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'ROOT\DISPLAY\*' }
+# Only this driver's devices: other virtual screens (Parsec, spacedesk…) are not ours.
+$devs = Get-PnpDevice -Class Display -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains $hwid }
 foreach ($d in $devs) { Write-Output "retire $($d.InstanceId)"; & pnputil.exe /remove-device "$($d.InstanceId)" | Out-String | Write-Output }
 
 Write-Output "== 2. Création d'un seul périphérique"

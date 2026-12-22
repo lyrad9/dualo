@@ -2,7 +2,7 @@
 
 Dualo est distribué sous licence [GPL-3.0](LICENSE). Il s'appuie sur les projets suivants, chacun sous sa propre licence.
 
-## Embarqués dans l'installeur Windows
+## Embarqués dans les installeurs
 
 | Composant | Rôle dans Dualo | Licence | Source |
 |---|---|---|---|
@@ -11,9 +11,10 @@ Dualo est distribué sous licence [GPL-3.0](LICENSE). Il s'appuie sur les projet
 | cloudflared | tunnel pour l'accès hors du domicile | Apache-2.0 | https://github.com/cloudflare/cloudflared |
 | Virtual Display Driver | écran virtuel | MIT | https://github.com/VirtualDrivers/Virtual-Display-Driver |
 | VCamSample (adapté) | webcam virtuelle « Dualo » (`apps/agent/tray/webcam`) | MIT | https://github.com/smourier/VCamSample |
+| FFmpeg (avec x264) | vidéos, aperçus, écran en direct, lancé comme programme séparé | GPL (v3 sur Windows et Linux, v2 ou ultérieure sur macOS) | Windows et Linux : https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1 ; macOS : compilé par `apps/desktop/scripts/ffmpeg-macos.sh` |
 
-FFmpeg n'est pas embarqué : Dualo utilise celui qui est installé sur le PC.
+UxPlay, l'écran virtuel et la webcam ne sont que dans l'installeur Windows.
 
 ## Bibliothèques
 
-Les dépendances npm (agent, interface, app mobile) et Rust (app Windows) sont listées dans les fichiers `package.json`, `package-lock.json` et `Cargo.toml` de chaque application, avec leurs licences respectives.
+Les dépendances npm (agent, interface, app mobile) et Rust (app de bureau, `apps/helper`) sont listées dans les fichiers `package.json`, `package-lock.json` et `Cargo.toml` de chaque application, avec leurs licences respectives.

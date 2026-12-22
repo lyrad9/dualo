@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "nsis"
+    ],
+    "resources": {
+      "../../agent/dist/agent.mjs": "agent/dist/agent.mjs",
+      "../../agent/public/": "agent/public/",
+      "../../agent/tray/": "agent/tray/",
+      "node/node.exe": "node/node.exe",
+      "packages/": "packages/",
+      "../../../tools/windows/virtual-display/LICENSE": "vdd/LICENSE",
+      "../../../tools/windows/virtual-display/MttVDD.dll": "vdd/MttVDD.dll",
+      "../../../tools/windows/virtual-display/MttVDD.inf": "vdd/MttVDD.inf",
+      "../../../tools/windows/virtual-display/mttvdd.cat": "vdd/mttvdd.cat",
+      "../../../tools/windows/virtual-display/vdd_settings.xml": "vdd/vdd_settings.xml"
+    },
+    "windows": {
+      "nsis": {
+        "languages": [
+          "French",
+          "English"
+        ],
+        "displayLanguageSelector": false,
+        "installMode": "currentUser",
+        "installerHooks": "installer.nsh"
+      }
+    }
+  }
+}

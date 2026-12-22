@@ -93,18 +93,18 @@ function pick(): Conn {
   const wanted = target.getStore();
   if (wanted) {
     const c = conns.get(wanted);
-    if (!c) throw new HttpError(503, "Cet iPhone n'est pas connecté : ouvre l'app Dualo dessus");
+    if (!c) throw new HttpError(503, "Ce téléphone n'est pas connecté : ouvre l'app Dualo dessus");
     return c;
   }
   const latest = connected()[0];
-  if (!latest) throw new HttpError(503, "iPhone non connecté : ouvre l'app Dualo sur ton iPhone");
+  if (!latest) throw new HttpError(503, "Téléphone non connecté : ouvre l'app Dualo sur ton téléphone");
   return conns.get(latest.deviceId)!;
 }
 /** Id of the phone a request is talking to (for cache keys). */
 /** The phone the current request talks to (id and name), for the history. */
 export function currentPhone(): { deviceId: string; name: string } {
   const id = currentId();
-  return { deviceId: id, name: conns.get(id)?.info.name ?? listDevices().find((d) => d.id === id)?.name ?? "iPhone" };
+  return { deviceId: id, name: conns.get(id)?.info.name ?? listDevices().find((d) => d.id === id)?.name ?? "Téléphone" };
 }
 
 function currentId(): string {
@@ -179,7 +179,7 @@ wss.on("connection", (ws: WebSocket, _req: IncomingMessage, device: Device) => {
       clearTimeout(p.timer);
       conn.pending.delete(msg.id);
       if (msg.ok) p.resolve(msg.data);
-      else p.reject(new HttpError(502, msg.error || "Erreur sur l'iPhone"));
+      else p.reject(new HttpError(502, msg.error || "Erreur sur le téléphone"));
     }
   });
 
@@ -187,7 +187,7 @@ wss.on("connection", (ws: WebSocket, _req: IncomingMessage, device: Device) => {
     clearInterval(ping);
     for (const [id, p] of conn.pending) {
       clearTimeout(p.timer);
-      p.reject(new HttpError(503, "L'iPhone s'est déconnecté"));
+      p.reject(new HttpError(503, "Le téléphone s'est déconnecté"));
       conn.pending.delete(id);
     }
     if (conns.get(device.id) === conn) {
@@ -237,7 +237,7 @@ export function ask<T = unknown>(op: string, params: Record<string, unknown> = {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
       conn.pending.delete(id);
-      reject(new HttpError(504, "L'iPhone ne répond pas (app en arrière-plan ?)"));
+      reject(new HttpError(504, "Le téléphone ne répond pas (app en arrière-plan ?)"));
     }, timeoutMs);
     conn.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
     conn.ws.send(JSON.stringify({ id, op, ...params }));

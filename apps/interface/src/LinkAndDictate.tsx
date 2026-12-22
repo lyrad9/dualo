@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ClipboardPaste, ExternalLink, Mic } from "lucide-react";
+import { ClipboardPaste } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "./api";
 import { Button } from "./ui";
@@ -21,12 +21,9 @@ export function OpenLink() {
     }
   };
   return (
-    <section className="rounded-2xl border border-line bg-panel p-4">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <ExternalLink className="size-4.5" /> Ouvrir un lien sur le PC
-      </h2>
+    <section>
       <form
-        className="mt-3 flex gap-2"
+        className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           void open();
@@ -60,8 +57,8 @@ export function OpenLink() {
           Ouvrir
         </Button>
       </form>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Encore plus rapide : depuis Safari ou WhatsApp, bouton Partager › « Ouvrir sur le PC » (raccourci à créer une fois : app Dualo › Partager).
+      <p className="mt-3 text-sm text-muted-foreground">
+        Encore plus rapide : sur iPhone, depuis Safari ou WhatsApp, bouton Partager › « Ouvrir sur le PC » (raccourci à créer une fois : app Dualo › Partager).
       </p>
     </section>
   );
@@ -93,12 +90,9 @@ export function Dictate() {
   };
 
   return (
-    <section className="rounded-2xl border border-line bg-panel p-4">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Mic className="size-4.5" /> Dicter sur le PC
-      </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Place le curseur où écrire sur le PC (mail, Word, chat…), puis tape ici ou touche le micro du clavier de l'iPhone et parle : le texte
+    <section>
+      <p className="text-sm text-muted-foreground">
+        Place le curseur où écrire sur le PC (mail, Word, chat…), puis tape ici ou touche le micro du clavier et parle : le texte
         s'écrit en direct sur le PC.
       </p>
       <textarea
@@ -108,6 +102,7 @@ export function Dictate() {
           sync(e.target.value);
         }}
         rows={5}
+        autoFocus
         placeholder="Parle ou écris…"
         className="mt-3 w-full resize-y rounded-xl border border-line bg-card px-3 py-2.5 text-base outline-none focus-visible:border-brand md:text-sm"
       />

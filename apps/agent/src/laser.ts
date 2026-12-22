@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { isAuthorized } from "./auth.ts";
+import { features, HELPER as NATIVE, IS_WIN } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 
 /**
@@ -13,14 +14,16 @@ import { AGENT_DIR } from "./system.ts";
  * The overlay starts on the first position and stops after a minute without any.
  */
 
-const HELPER = join(AGENT_DIR, "tray", "laser.exe");
+const [HELPER, ARGS] = IS_WIN ? [join(AGENT_DIR, "tray", "laser.exe"), []] : [NATIVE, ["laser"]];
 let proc: ChildProcess | null = null;
 let idle: NodeJS.Timeout | null = null;
 
 function helper(): ChildProcess | null {
   if (proc && proc.exitCode === null) return proc;
-  if (!existsSync(HELPER)) return null;
-  proc = spawn(HELPER, [], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] });
+  if (!features.laser || !existsSync(HELPER)) return null;
+  proc = spawn(HELPER, ARGS, { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] });
+  proc.stdin?.on("error", () => {}); // it stopped meanwhile
+  proc.on("error", () => (proc = null));
   proc.on("exit", () => (proc = null));
   return proc;
 }

@@ -26,11 +26,12 @@
     <p id="msg">Démarrage de Dualo…</p>
     <script>
       // The agent serves the real interface on localhost:4747; wait for it, then go there.
-      const target = "http://localhost:4747/" + location.hash;
+      const base = `http://localhost:${window.DUALO_PORT ?? 4747}/`;
+      const target = base + location.hash;
       let tries = 0;
       async function wait() {
         try {
-          await fetch("http://localhost:4747/api/status", { mode: "no-cors", cache: "no-store" });
+          await fetch(base + "api/status", { mode: "no-cors", cache: "no-store" });
           location.replace(target);
         } catch {
           if (++tries === 40) document.getElementById("msg").textContent = "Dualo met du temps à démarrer… (port 4747 occupé ?)";

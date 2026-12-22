@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, ClipboardCopy, Pencil, CornerLeftUp, Folder, HardDrive, MonitorSmartphone, Plus, Power, Trash2 } from "lucide-react";
+import { ChevronRight, ClipboardCopy, Pencil, CornerLeftUp, Folder, HardDrive, MonitorSmartphone, Plus, Power, Trash2, Users } from "lucide-react";
 import { api, type BrowseResult, type ScreenInfo, type Settings as S } from "./api";
 import { Dialog } from "./Dialog";
+import { can, pcOs } from "./os";
 import { Switch } from "@/components/ui/switch";
 import { IphoneNotifySettings, WinNotifySettings } from "./Notifications";
 import { RemoteAccessSettings } from "./RemoteAccess";
+import { ComponentsSettings } from "./Setup";
 import { Button, IconButton, Spinner } from "./ui";
+import { UpdateSettings } from "./Update";
 
 export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
   const [s, setS] = useState<S | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Counts the changes of components: the switches that depend on them are read again.
+  const [parts, setParts] = useState(0);
   const [picking, setPicking] = useState(false);
   const [removing, setRemoving] = useState<S["roots"][number] | null>(null);
 
@@ -21,14 +26,23 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
   if (!s) return <div className="flex justify-center p-16"><Spinner className="size-6 text-faint" /></div>;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 sm:py-12 animate-rise">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Réglages</h1>
+    <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
+      <h1 className="display hidden text-4xl md:block">Réglages</h1>
+
+      <a href="#/devices" className="mt-2 flex items-center gap-4 rounded-2xl bg-panel px-4 py-4 shadow-[0_18px_34px_-22px_rgb(11_16_32/0.45)] transition-transform hover:-translate-y-0.5 md:mt-8">
+        <Users className="size-6 text-brand" strokeWidth={1.9} />
+        <span className="flex-1">
+          <span className="block text-[15px] font-semibold">Appareils</span>
+          <span className="block text-sm text-muted-foreground">Ceux qui sont reliés à ce PC, les renommer ou les retirer</span>
+        </span>
+        <ChevronRight className="size-5 text-faint" />
+      </a>
 
       <section className="mt-8">
         <div className="flex items-end justify-between gap-4">
           <div>
             <h2 className="font-semibold">Dossiers partagés</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">Ton iPhone ne voit que ces dossiers, rien d'autre sur ton PC.</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Ton téléphone ne voit que ces dossiers, rien d'autre sur ton PC.</p>
           </div>
           <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setPicking(true)}>Ajouter</Button>
         </div>
@@ -58,8 +72,8 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
             <Power className="size-4.5" />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-medium">Lancer Dualo avec Windows</p>
-            <p className="text-xs text-muted-foreground">Ton iPhone trouve toujours ton PC, sans rien lancer à la main.</p>
+            <p className="text-sm font-medium">{pcOs() === "windows" ? "Lancer Dualo avec Windows" : "Lancer Dualo à l'ouverture de la session"}</p>
+            <p className="text-xs text-muted-foreground">Ton téléphone trouve toujours ton PC, sans rien lancer à la main.</p>
           </div>
           <Switch checked={s.autostart} onCheckedChange={async (v) => {
               const r = await api.setAutostart(v);
@@ -75,8 +89,8 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
             <MonitorSmartphone className="size-4.5" />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-medium">Piloter ce PC depuis l'iPhone</p>
-            <p className="text-xs text-muted-foreground">Un iPhone connecté voit l'écran et contrôle la souris et le clavier. Une bulle prévient sur le PC.</p>
+            <p className="text-sm font-medium">Piloter ce PC depuis le téléphone</p>
+            <p className="text-xs text-muted-foreground">Un téléphone connecté voit l'écran et contrôle la souris et le clavier. Une bulle prévient sur le PC.</p>
           </div>
           <Switch checked={s.remoteControl} onCheckedChange={async (v) => {
               const r = await api.setRemote(v);
@@ -89,7 +103,7 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
           </div>
           <div className="flex-1">
             <p className="text-sm font-medium">Presse-papiers partagé</p>
-            <p className="text-xs text-muted-foreground">Le texte copié sur le PC arrive dans le presse-papiers de l'iPhone (app Dualo ouverte), et l'iPhone peut envoyer le sien.</p>
+            <p className="text-xs text-muted-foreground">Le texte copié sur le PC arrive dans le presse-papiers du téléphone (app Dualo ouverte), et le téléphone peut envoyer le sien.</p>
           </div>
           <Switch checked={s.clipboard} onCheckedChange={async (v) => {
               const r = await api.setClipboardSync(v);
@@ -98,13 +112,17 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
         </label>
       </section>
 
-      <DynamicLockSetting />
+      {pcOs() === "windows" && <ComponentsSettings onChange={() => setParts((n) => n + 1)} />}
 
-      <RemoteAccessSettings />
+      {can().dynamicLock && <DynamicLockSetting />}
+
+      <RemoteAccessSettings key={parts} />
 
       <IphoneNotifySettings />
 
-      <WinNotifySettings />
+      {can().osNotifications && <WinNotifySettings />}
+
+      <UpdateSettings />
 
       <section className="mt-10">
         <h2 className="font-semibold">Ce PC</h2>
@@ -327,7 +345,7 @@ function DynamicLockSetting() {
         <div className="flex-1">
           <p className="text-sm font-medium">Verrouiller le PC quand je pars</p>
           <p className="text-xs text-muted-foreground">
-            Le PC se verrouille tout seul environ 30 secondes après que ton iPhone s'éloigne (Bluetooth). Il faut que l'iPhone soit appairé au PC
+            Le PC se verrouille tout seul environ 30 secondes après que ton téléphone s'éloigne (Bluetooth). Il faut que le téléphone soit appairé au PC
             en Bluetooth (Paramètres › Bluetooth et appareils).
           </p>
         </div>

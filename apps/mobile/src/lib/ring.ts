@@ -22,7 +22,7 @@ export async function ring(from: string): Promise<void> {
   }
   Vibration.vibrate([0, 600, 400], true);
   timer = setTimeout(stopRing, 30_000);
-  Alert.alert("On te cherche !", `${from} fait sonner ton iPhone.`, [{ text: "Je l'ai trouvé", onPress: stopRing }]);
+  Alert.alert("On te cherche !", `${from} fait sonner ton téléphone.`, [{ text: "Je l'ai trouvé", onPress: stopRing }]);
 }
 
 export function stopRing(): void {

@@ -54,7 +54,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
             if (cursor >= queue.length && active === 0) {
               window.dispatchEvent(new CustomEvent(UPLOADED_EVENT, { detail: target }));
               if (target === "phone" && galleryCount > 0) {
-                toast.success(`${galleryCount} photo${galleryCount > 1 ? "s ou vidéos ajoutées" : " ou vidéo ajoutée"} à la galerie de l'iPhone`, {
+                toast.success(`${galleryCount} photo${galleryCount > 1 ? "s ou vidéos ajoutées" : " ou vidéo ajoutée"} à la galerie du téléphone`, {
                   description: "Album « Dualo » dans l'app Photos.",
                 });
                 resetGalleryCount();
@@ -83,7 +83,7 @@ export function UploadProvider({ children }: { children: ReactNode }) {
     <UploadCtx.Provider value={ctx}>
       {children}
       {items.length > 0 && (
-        <div className="fixed inset-x-3 bottom-3 z-40 mb-[env(safe-area-inset-bottom)] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-96 animate-rise">
+        <div className="fixed inset-x-3 bottom-[var(--dock)] z-40 sm:inset-x-auto sm:right-5 sm:w-96 animate-rise">
           <div className="overflow-hidden rounded-2xl border border-line bg-raised shadow-2xl shadow-black/10">
             <div className="flex items-center gap-3 px-4 py-3">
               <div className="flex size-8 items-center justify-center rounded-lg bg-brand/10 text-brand">

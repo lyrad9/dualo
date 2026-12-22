@@ -3,7 +3,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import * as Media from "expo-media-library/legacy";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { appFolder, bridge, daysLeft, inboxFolder, INBOX_DAYS, keepFile, type BridgeState } from "../../lib/bridge";
 import { useBackupStatus } from "../../lib/backup";
@@ -12,7 +12,9 @@ import { shareFile, useLastClip } from "../../lib/clip";
 import { useSession } from "../../lib/session";
 import { brand, useTheme } from "../../lib/theme";
 import { getPrefs, onPrefs, setPrefs } from "../../lib/prefs";
-import { Badge, Button, Card, CardTitle, SectionTitle, Separator, SwitchRow } from "../../lib/ui";
+import { useTabBarSpace } from "../../lib/TabBar";
+import { openWebPage } from "../../lib/web";
+import { Badge, Button, Card, CardTitle, Scene, SectionTitle, Separator, SwitchRow } from "../../lib/ui";
 
 function KeepAwake() {
   useKeepAwake("dualo-share");
@@ -29,6 +31,7 @@ const LABEL: Record<BridgeState, string> = {
 export default function Share() {
   const t = useTheme();
   const { pairing, forget } = useSession();
+  const space = useTabBarSpace();
   const [state, setState] = useState<BridgeState>("idle");
   const [error, setError] = useState<string | undefined>();
   const [served, setServed] = useState(0);
@@ -44,7 +47,7 @@ export default function Share() {
     setClipBusy(true);
     try {
       const r = await bridge.syncClip(true);
-      if (r === "empty") Alert.alert("Rien à envoyer", state === "connected" ? "Copie d'abord du texte ou une image sur l'iPhone." : "PC non connecté.");
+      if (r === "empty") Alert.alert("Rien à envoyer", state === "connected" ? "Copie d'abord du texte ou une image sur le téléphone." : "PC non connecté.");
     } finally {
       setClipBusy(false);
     }
@@ -143,11 +146,13 @@ export default function Share() {
 
   if (!pairing) {
     return (
-      <SafeAreaView style={[styles.center, { backgroundColor: t.bg }]}>
+      <Scene>
+      <SafeAreaView style={styles.center}>
         <Text style={[styles.h1, { color: t.text, textAlign: "center" }]}>Aucun PC relié</Text>
         <Text style={[styles.p, { color: t.muted, textAlign: "center" }]}>Scanne le QR code affiché par Dualo sur ton PC.</Text>
         <Button title="Scanner le QR code" onPress={() => router.push("/pair")} style={{ marginTop: 24, alignSelf: "stretch" }} />
       </SafeAreaView>
+      </Scene>
     );
   }
 
@@ -156,13 +161,27 @@ export default function Share() {
   const limited = perm?.accessPrivileges === "limited";
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.bg }}>
+    <Scene>
+    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
       {focused && state === "connected" && <KeepAwake />}
-      <ScrollView contentContainerStyle={styles.scroll} contentInsetAdjustmentBehavior="automatic">
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: space }]} contentInsetAdjustmentBehavior="automatic">
         <Text style={[styles.h1, { color: t.text }]}>Partager</Text>
         <Text style={[styles.p, { color: t.muted }]}>Tant que Dualo est ouvert, ton PC peut parcourir tes photos, tes vidéos et les fichiers de l'app.</Text>
 
-        <Card style={{ marginTop: 20 }}>
+        <Card style={{ marginTop: 20, backgroundColor: brand.ink }}>
+          <Text style={[styles.strong, { color: "#fff", fontSize: 20, letterSpacing: -0.4 }]}>Envoyer au PC</Text>
+          <Text style={[styles.small, { color: "#B9C2DE", fontSize: 15, lineHeight: 21 }]}>Des photos, des vidéos ou des fichiers, dans le dossier que tu veux.</Text>
+          <Button
+            title="Choisir"
+            onPress={() => {
+              openWebPage("#/share");
+              router.navigate("/");
+            }}
+            style={{ marginTop: 16 }}
+          />
+        </Card>
+
+        <Card style={{ marginTop: 14 }}>
           <Badge tone={tone}>{state === "connected" ? "Connecté" : state === "offline" ? "Hors ligne" : state === "connecting" ? "Connexion…" : "En pause"}</Badge>
           <View style={{ marginTop: 12 }}>
             <CardTitle
@@ -211,7 +230,7 @@ export default function Share() {
         <Card>
           <SwitchRow
             title="Sauvegarder mes photos sur le PC"
-            description="Quand l'app est ouverte, les nouvelles photos et vidéos sont copiées sur le PC. Rien n'est supprimé de l'iPhone."
+            description="Quand l'app est ouverte, les nouvelles photos et vidéos sont copiées sur le PC. Rien n'est supprimé du téléphone."
             value={prefs.backup}
             onValueChange={toggleBackup}
           />
@@ -266,41 +285,47 @@ export default function Share() {
         <SectionTitle>Presse-papiers</SectionTitle>
         <Card>
           <Text style={[styles.small, { color: t.muted }]}>
-            Ctrl+C sur le PC (texte, capture, fichiers) arrive tout seul sur l'iPhone quand l'app est ouverte. Ce que tu copies sur l'iPhone part au PC dès que tu reviens dans l'app.
+            Ctrl+C sur le PC (texte, capture, fichiers) arrive tout seul sur le téléphone quand l'app est ouverte. Ce que tu copies sur le téléphone part au PC dès que tu reviens dans l'app.
           </Text>
+          <Separator />
           <SwitchRow
             title="Envoyer au retour dans l'app"
-            description="Pour éviter la question « Autoriser à coller » : Réglages › Expo Go › Coller depuis d'autres apps › Autoriser."
+            description={Platform.OS === "ios" ? "Pour éviter la question « Autoriser à coller » : Réglages › Expo Go › Coller depuis d'autres apps › Autoriser." : undefined}
             value={prefs.autoClip}
             onValueChange={(v) => void setPrefs({ autoClip: v })}
           />
           <Button title="Envoyer mon presse-papiers maintenant" size="md" busy={clipBusy} onPress={sendClip} style={{ marginTop: 14 }} />
-          <Separator />
-          <Text style={[styles.strong, { color: t.text }]}>Sans ouvrir Dualo : toucher le dos</Text>
-          <Text style={[styles.small, { color: t.muted }]}>
-            Deux tapes au dos de l'iPhone envoient ce que tu as copié (texte, photo, fichier) dans le presse-papiers du PC. À régler une fois avec l'app Raccourcis.
-          </Text>
-          <Button title="Copier le lien du raccourci" kind="outline" size="md" onPress={copyShortcut} style={{ marginTop: 14 }} />
-          <Separator />
-          <Text style={[styles.strong, { color: t.text }]}>Ouvrir un lien sur le PC</Text>
-          <Text style={[styles.small, { color: t.muted }]}>
-            Depuis Safari, WhatsApp… : bouton Partager › « Ouvrir sur le PC », et la page s'ouvre dans le navigateur du PC. À régler une fois avec l'app Raccourcis.
-          </Text>
-          <Button
-            title="Copier le lien du raccourci « Ouvrir sur le PC »"
-            kind="outline"
-            size="md"
-            onPress={async () => {
-              const url = bridge.openUrlShortcut();
-              if (!url) return;
-              await Clipboard.setStringAsync(url);
-              Alert.alert(
-                "Lien copié",
-                "Dans l'app Raccourcis : nouveau raccourci › (i) › active « Afficher dans la feuille de partage » et garde seulement « URL ». Ajoute l'action « Obtenir le contenu de l'URL » : colle le lien, Méthode POST, Corps de requête « Fichier » = Entrée du raccourci. Nomme-le « Ouvrir sur le PC ».",
-              );
-            }}
-            style={{ marginTop: 14 }}
-          />
+          {/* Back tap and the Shortcuts app only exist on iPhone. */}
+          {Platform.OS === "ios" && (
+            <>
+              <Separator />
+              <Text style={[styles.strong, { color: t.text }]}>Sans ouvrir Dualo : toucher le dos</Text>
+              <Text style={[styles.small, { color: t.muted }]}>
+                Deux tapes au dos de l'iPhone envoient ce que tu as copié (texte, photo, fichier) dans le presse-papiers du PC. À régler une fois avec l'app Raccourcis.
+              </Text>
+              <Button title="Copier le lien du raccourci" kind="outline" size="md" onPress={copyShortcut} style={{ marginTop: 14 }} />
+              <Separator />
+              <Text style={[styles.strong, { color: t.text }]}>Ouvrir un lien sur le PC</Text>
+              <Text style={[styles.small, { color: t.muted }]}>
+                Depuis Safari, WhatsApp… : bouton Partager › « Ouvrir sur le PC », et la page s'ouvre dans le navigateur du PC. À régler une fois avec l'app Raccourcis.
+              </Text>
+              <Button
+                title="Copier le lien du raccourci « Ouvrir sur le PC »"
+                kind="outline"
+                size="md"
+                onPress={async () => {
+                  const url = bridge.openUrlShortcut();
+                  if (!url) return;
+                  await Clipboard.setStringAsync(url);
+                  Alert.alert(
+                    "Lien copié",
+                    "Dans l'app Raccourcis : nouveau raccourci › (i) › active « Afficher dans la feuille de partage » et garde seulement « URL ». Ajoute l'action « Obtenir le contenu de l'URL » : colle le lien, Méthode POST, Corps de requête « Fichier » = Entrée du raccourci. Nomme-le « Ouvrir sur le PC ».",
+                  );
+                }}
+                style={{ marginTop: 14 }}
+              />
+            </>
+          )}
           {lastClip && (
             <View style={{ marginTop: 14 }}>
               <Text style={[styles.small, { color: t.faint, marginBottom: 4 }]}>
@@ -329,7 +354,7 @@ export default function Share() {
         <SectionTitle>Fichiers de l'app</SectionTitle>
         <Card>
           <Text style={[styles.small, { color: t.muted }]}>
-            Les fichiers envoyés par le PC arrivent ici, pour ${INBOX_DAYS} jours : ensuite ils s'effacent, sauf ceux que tu gardes. Touche un fichier pour l'ouvrir, le copier ou l'enregistrer dans Fichiers. Les photos et vidéos vont aussi dans Photos › Dualo si c'est activé.
+            Les fichiers envoyés par le PC arrivent ici, pour {INBOX_DAYS} jours : ensuite ils s'effacent, sauf ceux que tu gardes. Touche un fichier pour l'ouvrir, le copier ou l'enregistrer dans Fichiers. Les photos et vidéos vont aussi dans Photos › Dualo si c'est activé.
           </Text>
           <Button title="Importer des fichiers" kind="outline" size="md" busy={importing} onPress={importFiles} style={{ marginTop: 14 }} />
           {received.length > 0 && (
@@ -367,7 +392,7 @@ export default function Share() {
           title="Changer de PC"
           kind="danger"
           onPress={() =>
-            Alert.alert("Changer de PC ?", "Ton iPhone oublie ce PC. Tu devras rescanner un QR code.", [
+            Alert.alert("Changer de PC ?", "Ton téléphone oublie ce PC. Tu devras rescanner un QR code.", [
               { text: "Annuler", style: "cancel" },
               {
                 text: "Oublier ce PC",
@@ -383,16 +408,17 @@ export default function Share() {
         />
       </ScrollView>
     </SafeAreaView>
+    </Scene>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
-  scroll: { padding: 20, paddingBottom: 60 },
-  h1: { fontSize: 32, fontWeight: "800", letterSpacing: -0.5 },
+  scroll: { paddingHorizontal: 18, paddingTop: 12 },
+  h1: { fontSize: 34, fontWeight: "800", letterSpacing: -1 },
   p: { fontSize: 15, lineHeight: 21, marginTop: 6 },
   strong: { fontSize: 16, fontWeight: "600" },
-  small: { fontSize: 13.5, lineHeight: 19, marginTop: 3 },
+  small: { fontSize: 14, lineHeight: 20, marginTop: 3 },
   file: { fontSize: 14, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11, borderTopWidth: StyleSheet.hairlineWidth },
   rowName: { flex: 1, fontSize: 14.5 },

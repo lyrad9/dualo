@@ -78,10 +78,10 @@ export function PhoneFrame({ width, height, style = "notch", fit, children }: Pr
     <div className="relative" style={{ ...fit, aspectRatio: aspect, containerType: "size" }}>
       {/* metal edge */}
       <div
-        className="absolute inset-0 shadow-2xl shadow-black/60"
+        className="absolute inset-0 shadow-[0_34px_44px_-18px_rgb(11_16_32/0.5)]"
         style={{
           borderRadius: u(g.outer),
-          background: "linear-gradient(135deg, #6b6b70 0%, #2a2a2e 22%, #4a4a50 50%, #1c1c20 78%, #5c5c62 100%)",
+          background: "linear-gradient(135deg, #e3e5ea 0%, #8d9098 20%, #cfd2d8 48%, #7c7f87 78%, #d9dbe0 100%)",
         }}
       />
       {/* side buttons */}
@@ -89,7 +89,7 @@ export function PhoneFrame({ width, height, style = "notch", fit, children }: Pr
         <div
           key={i}
           className="absolute rounded-sm"
-          style={{ ...buttonStyle(b), background: "linear-gradient(90deg, #3a3a3f, #6a6a70, #3a3a3f)" }}
+          style={{ ...buttonStyle(b), background: "linear-gradient(90deg, #7c7f87, #c4c7ce, #7c7f87)" }}
         />
       ))}
       {/* black bezel */}

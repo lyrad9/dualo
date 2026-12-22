@@ -1,12 +1,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { join } from "node:path";
 import { setTunnelPort } from "./auth.ts";
 import { loadConfig, saveConfig } from "./config.ts";
 import { notify } from "./notify.ts";
 import { broadcast, onPhoneChange } from "./phone.ts";
-import { AGENT_DIR } from "./system.ts";
+import { bundled, onPath } from "./platform.ts";
 
 /**
  * Access from outside home (4G, another Wi-Fi): an encrypted Cloudflare "quick tunnel"
@@ -18,12 +17,8 @@ import { AGENT_DIR } from "./system.ts";
 
 export const TUNNEL_PORT = Number(process.env.DUALO_TUNNEL_PORT) || 4749;
 
-const PLACES = [
-  process.env.DUALO_CLOUDFLARED,
-  join(AGENT_DIR, "..", "cloudflared", "cloudflared.exe"),
-  join(AGENT_DIR, "..", "desktop", "src-tauri", "cloudflared", "cloudflared.exe"),
-].filter((x): x is string => !!x);
-const BINARY = PLACES.find((p) => existsSync(p)) ?? PLACES[1];
+const findBinary = () => process.env.DUALO_CLOUDFLARED || bundled("cloudflared", "cloudflared") || onPath("cloudflared") || "cloudflared";
+let BINARY = findBinary();
 
 type State = "off" | "starting" | "on" | "error" | "missing";
 let state: State = "off";
@@ -64,7 +59,7 @@ export function startTunnel(main: Server): void {
   if (loadConfig().remoteAccess !== true || proc) return;
   if (!existsSync(BINARY)) {
     state = "missing";
-    detail = "Le programme du tunnel (cloudflared) est absent de cette installation.";
+    detail = "Le programme du tunnel (cloudflared) n'est pas installé : ajoute-le dans Réglages › Composants.";
     return;
   }
   openGate(main);
@@ -118,6 +113,13 @@ export function stopTunnel(): void {
   state = "off";
   url = "";
   detail = "";
+}
+
+/** cloudflared is about to be replaced or removed (false), or just was (true). */
+export function restartTunnel(on: boolean): void {
+  if (!on) return stopTunnel();
+  BINARY = findBinary();
+  if (mainServer) startTunnel(mainServer);
 }
 
 export function setRemoteAccess(on: boolean): void {

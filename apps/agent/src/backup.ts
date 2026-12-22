@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, rename, rm, utimes } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
-import { CONFIG_DIR } from "./config.ts";
+import { CONFIG_DIR, FOLDERS } from "./config.ts";
 import { listDevices, onRevoke } from "./devices.ts";
 import { notify, plural } from "./notify.ts";
 import { ask, onPhoneGone, onPhoneMessage, pullToCache, sendToPhone, withPhone } from "./phone.ts";
@@ -21,7 +20,7 @@ type DeviceBackup = { done: string[]; count: number; last: number };
 type State = Record<string, DeviceBackup>;
 
 const STATE_FILE = join(CONFIG_DIR, "backup.json");
-export const BACKUP_ROOT = join(homedir(), "Pictures", "Dualo");
+export const BACKUP_ROOT = join(FOLDERS.pictures, "Dualo");
 
 let state: State = {};
 try {
@@ -50,7 +49,7 @@ function safeName(n: string, fallback: string) {
 }
 
 function deviceName(id: string) {
-  return listDevices().find((d) => d.id === id)?.name ?? "iPhone";
+  return listDevices().find((d) => d.id === id)?.name ?? "Téléphone";
 }
 
 export function backupStatus(deviceId: string) {
@@ -63,7 +62,7 @@ export function backupStatus(deviceId: string) {
     current: l?.current ?? "",
     count: s?.count ?? 0,
     last: s?.last ?? 0,
-    folder: join(BACKUP_ROOT, safeName(deviceName(deviceId), "iPhone")),
+    folder: join(BACKUP_ROOT, safeName(deviceName(deviceId), "Téléphone")),
   };
 }
 
@@ -116,7 +115,7 @@ async function run(deviceId: string) {
       const todo = await listNew(deviceId, l, done);
       l.pending = todo.length;
       push(deviceId);
-      const root = join(BACKUP_ROOT, safeName(deviceName(deviceId), "iPhone"));
+      const root = join(BACKUP_ROOT, safeName(deviceName(deviceId), "Téléphone"));
       for (const a of todo) {
         if (!live.get(deviceId)?.enabled) break;
         l.current = a.name;
@@ -157,7 +156,7 @@ async function run(deviceId: string) {
       to: "pc",
       kind: "file",
       title: `${plural(saved, "photo sauvegardée", "photos sauvegardées")} depuis ${deviceName(deviceId)}`,
-      body: join(BACKUP_ROOT, safeName(deviceName(deviceId), "iPhone")),
+      body: join(BACKUP_ROOT, safeName(deviceName(deviceId), "Téléphone")),
     });
   }
 }

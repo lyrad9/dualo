@@ -1,0 +1,13 @@
+{
+  "bundle": {
+    "resources": {
+      "node/node.exe": null,
+      "packages/": null,
+      "../../../tools/windows/virtual-display/LICENSE": null,
+      "../../../tools/windows/virtual-display/MttVDD.dll": null,
+      "../../../tools/windows/virtual-display/MttVDD.inf": null,
+      "../../../tools/windows/virtual-display/mttvdd.cat": null,
+      "../../../tools/windows/virtual-display/vdd_settings.xml": null
+    }
+  }
+}

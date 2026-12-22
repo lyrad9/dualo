@@ -1,7 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
+import { IS_LINUX, IS_MAC, IS_WIN } from "./platform.ts";
+import { linuxFolder } from "./unix.ts";
 
 export type Root = { id: string; name: string; path: string };
 export type Device = {
@@ -44,25 +46,45 @@ export type Config = {
   winNotify?: { apps: Record<string, boolean> };
   /** iPhone notifications over Bluetooth (ANCS): on/off, and the apps seen with their choice. */
   iphoneNotify?: { enabled: boolean; apps: Record<string, { name: string; on: boolean; count: number; last: number }> };
+  /** "Prépare ton PC" was answered, and what Dualo installed then (components.ts). */
+  setup?: { components: string[] };
 };
 
-const appData = process.env.APPDATA ?? join(homedir(), "AppData", "Roaming");
-const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
-export const CONFIG_DIR = join(appData, "Dualo");
-export const CACHE_DIR = join(localAppData, "Dualo", "cache");
+const home = homedir();
+const appData = process.env.APPDATA ?? join(home, "AppData", "Roaming");
+const localAppData = process.env.LOCALAPPDATA ?? join(home, "AppData", "Local");
+export const CONFIG_DIR = IS_WIN
+  ? join(appData, "Dualo")
+  : IS_MAC
+    ? join(home, "Library", "Application Support", "Dualo")
+    : join(process.env.XDG_CONFIG_HOME || join(home, ".config"), "dualo");
+export const CACHE_DIR = IS_WIN
+  ? join(localAppData, "Dualo", "cache")
+  : IS_MAC
+    ? join(home, "Library", "Caches", "Dualo")
+    : join(process.env.XDG_CACHE_HOME || join(home, ".cache"), "dualo");
+
+/** The user's own folders, under the names the system gives them. */
+const folder = (name: string, kind: Parameters<typeof linuxFolder>[0]) => (IS_LINUX ? linuxFolder(kind, name) : join(home, name));
+export const FOLDERS = {
+  videos: folder(IS_MAC ? "Movies" : "Videos", "VIDEOS"),
+  pictures: folder("Pictures", "PICTURES"),
+  documents: folder("Documents", "DOCUMENTS"),
+  downloads: folder("Downloads", "DOWNLOAD"),
+  desktop: folder("Desktop", "DESKTOP"),
+};
 const CONFIG_FILE = join(CONFIG_DIR, "config.json");
 
 function defaultRoots(): Root[] {
-  const home = homedir();
   const candidates: [string, string][] = [
-    ["Vidéos", "Videos"],
-    ["Images", "Pictures"],
-    ["Documents", "Documents"],
-    ["Téléchargements", "Downloads"],
-    ["Bureau", "Desktop"],
+    ["Vidéos", FOLDERS.videos],
+    ["Images", FOLDERS.pictures],
+    ["Documents", FOLDERS.documents],
+    ["Téléchargements", FOLDERS.downloads],
+    ["Bureau", FOLDERS.desktop],
   ];
   return candidates
-    .map(([name, dir]) => ({ id: randomUUID().slice(0, 8), name, path: join(home, dir) }))
+    .map(([name, path]) => ({ id: randomUUID().slice(0, 8), name, path }))
     .filter((r) => existsSync(r.path));
 }
 
@@ -89,7 +111,7 @@ export function loadConfig(): Config {
     ...(cfg.token ? { token: cfg.token } : {}),
     ...(cfg.devices ? { devices: cfg.devices } : {}),
     roots: cfg.roots ?? defaultRoots(),
-    deviceName: cfg.deviceName || process.env.COMPUTERNAME || "Mon PC",
+    deviceName: cfg.deviceName || process.env.COMPUTERNAME || hostname().replace(/\.(local|lan|home)$/i, "") || "Mon PC",
     remoteControl: cfg.remoteControl ?? true,
     clipboard: cfg.clipboard ?? true,
     ...(cfg.autostart === false ? { autostart: false } : {}),
@@ -99,6 +121,7 @@ export function loadConfig(): Config {
     ...(cfg.screenNames ? { screenNames: cfg.screenNames } : {}),
     ...(cfg.winNotify ? { winNotify: cfg.winNotify } : {}),
     ...(cfg.iphoneNotify ? { iphoneNotify: cfg.iphoneNotify } : {}),
+    ...(cfg.setup ? { setup: { components: cfg.setup.components ?? [] } } : {}),
   };
   filePort = current.port;
   // DUALO_PORT is a per-run override (tests, second instance): never written to config.json.

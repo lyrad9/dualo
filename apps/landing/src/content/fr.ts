@@ -5,7 +5,7 @@ export const fr: Dict = {
   meta: {
     title: "Dualo · Tout ton PC depuis ton téléphone",
     description:
-      "Pilote ton PC Windows depuis ton téléphone : écran en direct, souris, clavier, fichiers, webcam. Tout passe par ton Wi-Fi.",
+      "Pilote ton ordinateur depuis ton téléphone : écran en direct, souris, clavier, fichiers, webcam. Tout passe par ton Wi-Fi.",
   },
   nav: { features: "Fonctionnalités", iphone: "iPhone", faq: "FAQ", download: "Télécharger", github: "GitHub", githubLabel: "Voir Dualo sur GitHub", other: "EN", otherHref: "/en", otherLabel: "English" },
   download: {
@@ -17,24 +17,24 @@ export const fr: Dict = {
     reqWebcam: "Webcam : Windows 11",
     get: "Télécharger",
     web: "Version web",
-    webNote: "Version web : tes fichiers, sans rien installer.",
+    webNote: "Version web : bientôt, pour tes fichiers, sans rien installer.",
     href: "/telecharger",
   },
   dl: {
-    meta: { title: "Télécharger Dualo", description: "Dualo pour Windows, macOS, Linux et Android, ou dans ton navigateur sans rien installer." },
+    meta: { title: "Télécharger Dualo", description: "Dualo pour Windows. Bientôt sur macOS, Linux et Android, et dans ton navigateur sans rien installer." },
     eyebrow: "Télécharger",
     title: "Dualo sur tous tes appareils.",
-    lead: "Installe l'app sur ton ordinateur et sur ton téléphone. Ou ouvre la version web, sans rien installer.",
+    lead: "Installe l'app sur ton ordinateur, puis ouvre son adresse sur ton téléphone. Les autres versions arrivent.",
     soon: "Bientôt",
     back: "Retour à l'accueil",
     platforms: [
-      { id: "windows", name: "Windows", detail: "Windows 10 et 11, 64 bits. Webcam : Windows 11.", cta: "Télécharger" },
+      { id: "windows", name: "Windows", detail: "Windows 10 et 11, 64 bits. Webcam\u00a0: Windows 11.", cta: "Télécharger" },
       { id: "macos", name: "macOS", detail: "Mac avec puce Apple ou Intel.", cta: "Télécharger" },
       { id: "linux", name: "Linux", detail: "Ubuntu, Debian, Fedora et dérivés.", cta: "Télécharger" },
       { id: "android", name: "Android", detail: "L'app du téléphone, sur Google Play.", cta: "Ouvrir Google Play" },
     ],
     webTitle: "Rien à installer sur l'ordinateur ?",
-    webLead: "Ouvre Dualo dans le navigateur et échange tes fichiers avec ton téléphone. Pour le reste, il faut l'app.",
+    webLead: "Bientôt, tu ouvriras Dualo dans le navigateur pour échanger tes fichiers avec ton téléphone. Pour le reste, il faut l'app.",
     webCta: "Ouvrir la version web",
     compareTitle: "Version web ou app ?",
     colWeb: "Version web",
@@ -108,7 +108,7 @@ export const fr: Dict = {
       points: [
         { b: "Rien n'est copié d'avance.", t: "Les fichiers se lisent à la demande, depuis le PC." },
         { b: "Jamais d'écrasement.", t: "Un doublon devient « photo (1).jpg »." },
-        { b: "Corbeille de Windows.", t: "Supprimer depuis le téléphone se récupère toujours." },
+        { b: "La corbeille du PC.", t: "Supprimer depuis le téléphone se récupère toujours." },
       ],
     },
     {
@@ -134,7 +134,7 @@ export const fr: Dict = {
       lead: "Ouvre l'adresse du PC dans le navigateur de la TV, tape le code, et l'écran du PC s'affiche. Ou fais-en un second écran.",
       tabs: [
         { key: "mirror", label: "Recopie", caption: "L'écran du PC tel quel, sur la TV, une tablette ou un autre PC." },
-        { key: "second", label: "Second écran", caption: "Un écran de plus pour Windows, où tu glisses tes fenêtres." },
+        { key: "second", label: "Second écran", caption: "Un écran de plus, où tu glisses tes fenêtres. Sur Windows." },
         { key: "tv", label: "Sur la TV", caption: "Tout se règle avec les flèches de la télécommande." },
       ],
       points: [
@@ -147,13 +147,13 @@ export const fr: Dict = {
       id: "webcam",
       eyebrow: "Webcam",
       title: "La caméra du téléphone\ndevient la webcam du PC.",
-      lead: "Ton téléphone devient la webcam « Dualo » de Windows. Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
+      lead: "Sur Windows 11, ton téléphone devient la webcam « Dualo ». Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
       tabs: [
         { key: "call", label: "En visio", caption: "Choisis « Dualo » dans la liste des caméras." },
         { key: "phone", label: "Sur le téléphone", caption: "Tu vois ce que le PC reçoit, et tu passes à la caméra arrière quand tu veux." },
       ],
       points: [
-        { b: "Une vraie caméra Windows.", t: "Visible par toutes les apps, pas seulement par le navigateur." },
+        { b: "Une vraie caméra.", t: "Visible par toutes les apps, pas seulement par le navigateur." },
         { b: "Une seule confirmation.", t: "Elle s'installe en un clic depuis Dualo." },
         { b: "Avant ou arrière.", t: "Tu changes de caméra pendant l'appel." },
       ],
@@ -186,12 +186,12 @@ export const fr: Dict = {
     title: "Fait pour ceux qui regardent les détails.",
     lead: "Ce qui se passe vraiment entre ton téléphone et ton PC.",
     items: [
-      { k: "H.264 · 30 i/s", v: "Encodé par la puce Intel (Quick Sync) quand elle est là, décodé sur le téléphone.", art: "video", dark: true, wide: true },
+      { k: "H.264 · 30 i/s", v: "Encodé par la puce graphique quand elle sait le faire, décodé sur le téléphone.", art: "video", dark: true, wide: true },
       { k: "Wi-Fi local", v: "Aucun serveur entre tes appareils.", art: "wifi" },
       { k: "Appairage confirmé", v: "Un code à 6 chiffres, valable 10 minutes, et ton accord sur le PC.", art: "code" },
       { k: "Une clé par appareil", v: "Renomme ou déconnecte chaque appareil, sans toucher aux autres.", art: "devices", wide: true },
       { k: "Tunnel chiffré", v: "Hors de chez toi, sans compte, et sans accès aux pages réservées au PC.", art: "tunnel", dark: true },
-      { k: "Corbeille de Windows", v: "Ce que tu supprimes à distance se récupère.", art: "trash" },
+      { k: "Corbeille du PC", v: "Ce que tu supprimes à distance se récupère.", art: "trash" },
     ],
   },
   more: {
@@ -234,13 +234,13 @@ export const fr: Dict = {
     lead: "Ce qu'on nous demande le plus souvent. Une autre question ? Écris-nous.",
     contact: "Poser une question",
     items: [
-      { q: "Faut-il installer quelque chose sur l'ordinateur ?", a: "Pour échanger des fichiers, non : la version web suffit, dans le navigateur. Pour piloter l'ordinateur, la webcam ou les commandes, il faut l'app." },
-      { q: "Dualo marche-t-il sur Mac et Linux ?", a: "La version web marche déjà partout. Les apps pour Mac et Linux arrivent bientôt ; l'app Windows est disponible dès maintenant." },
+      { q: "Faut-il installer quelque chose sur l'ordinateur ?", a: "Oui, l'app Dualo. Une version web arrive bientôt : elle suffira pour échanger des fichiers, dans le navigateur. Pour piloter l'ordinateur, la webcam ou les commandes, il faudra toujours l'app." },
+      { q: "Dualo marche-t-il sur Mac et Linux ?", a: "Bientôt. Les apps pour Mac et Linux sont en préparation, avec les fichiers, le pilotage, les commandes et le presse-papiers. La webcam et le second écran restent sur Windows pour l'instant." },
       { q: "Faut-il Internet ?", a: "Non. Le téléphone et le PC doivent être sur le même Wi-Fi, c'est tout. Internet ne sert que si tu ouvres l'accès hors de chez toi." },
       { q: "Mes fichiers passent-ils par un serveur ?", a: "Non. Ils vont directement du PC au téléphone sur ton réseau. Seul l'accès hors de chez toi passe par un tunnel chiffré, et seulement si tu l'ouvres." },
-      { q: "Quels téléphones sont compatibles ?", a: "Les téléphones Android, avec l'app Dualo du Play Store. Sur iPhone, Dualo s'utilise dans Safari, sans app." },
+      { q: "Quels téléphones sont compatibles ?", a: "Tous ceux qui ont un navigateur récent : Android comme iPhone, sans app. L'app Android arrive bientôt sur le Play Store." },
       { q: "Et sur iPhone ?", a: "Ouvre l'adresse du PC dans Safari et tape le code. Tu parcours et pilotes le PC comme sur Android. Seule la galerie de l'iPhone reste invisible pour le PC." },
-      { q: "Pourquoi le pilotage ne marche pas sur certaines fenêtres ?", a: "Windows protège les fenêtres lancées en administrateur, les confirmations (écran assombri) et l'écran de verrouillage : elles ignorent les clics à distance. Le PC doit être allumé et déverrouillé." },
+      { q: "Pourquoi le pilotage ne marche pas sur certaines fenêtres ?", a: "Le système se protège. Windows bloque les fenêtres lancées en administrateur, les confirmations (écran assombri) et l'écran de verrouillage : elles ignorent les clics à distance. Sur Mac, il faut d'abord autoriser Dualo dans les réglages de confidentialité. Le PC doit être allumé et déverrouillé." },
     ],
   },
   footer: {
@@ -257,8 +257,8 @@ export const fr: Dict = {
         { label: "Windows", href: "/telecharger" },
         { label: "macOS", href: "/telecharger", soon: true },
         { label: "Linux", href: "/telecharger", soon: true },
-        { label: "Android", href: "https://play.google.com/store/apps/details?id=dev.lyrad.dualo" },
-        { label: "Version web", href: "https://web.dualo.lyrad.dev" },
+        { label: "Android", href: "/telecharger", soon: true },
+        { label: "Version web", href: "/telecharger", soon: true },
       ] },
       { title: "Ressources", links: [
         { label: "Questions fréquentes", href: "/#faq" },
@@ -272,7 +272,7 @@ export const fr: Dict = {
   },
   final: { title: "Ton PC t'attend.", lead: "Installe Dualo sur ton PC, puis sur ton téléphone. Un QR code, et c'est relié." },
   shots: {
-    desktop: "Un PC Windows avec Dualo ouvert sur le dossier Images",
+    desktop: "Un PC avec Dualo ouvert sur le dossier Images",
     mac: "Un MacBook avec Dualo ouvert sur le dossier Images",
     remote: "Le téléphone affiche l'écran du PC dans Dualo et sert de pavé tactile",
     remoteLand: "Le pilotage de Dualo à l'horizontale, avec la barre de touches",

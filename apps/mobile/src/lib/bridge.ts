@@ -335,7 +335,7 @@ class Bridge {
       if (e.code === 4001) {
         // Revoked on the PC: retrying is pointless until the iPhone is paired again.
         this.wanted = false;
-        this.emit("offline", "Cet iPhone a été déconnecté depuis le PC. Rescanne le code pour le reconnecter.");
+        this.emit("offline", "Ce téléphone a été déconnecté depuis le PC. Rescanne le code pour le reconnecter.");
         return;
       }
       // Home address unreachable and an Internet address known: try it right away (and back home next time).
@@ -537,7 +537,7 @@ class Bridge {
           // iOS asks for confirmation on the iPhone; the photos go to "Supprimés récemment" for 30 days.
           if (assets.length) {
             const ok = await Media.deleteAssetsAsync(assets);
-            if (!ok) throw new Error("Suppression refusée sur l'iPhone");
+            if (!ok) throw new Error("Suppression refusée sur le téléphone");
             removed += assets.length;
           }
           resolved.clear();

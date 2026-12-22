@@ -72,10 +72,10 @@ export function NotificationsPage({ feed }: { feed: ReturnType<typeof useNotific
   }, [unread, refresh]);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 sm:py-12 animate-rise">
+    <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Notifications</h1>
+          <h1 className="display hidden text-4xl md:block">Notifications</h1>
           <p className="mt-1 text-sm text-muted-foreground">Ce qui se passe entre tes appareils : fichiers reçus, nouveaux appareils, pilotage, notifications choisies.</p>
         </div>
         {notes.length > 0 && (
@@ -141,9 +141,9 @@ export function WinNotifySettings() {
   }, []);
   return (
     <section className="mt-10">
-      <h2 className="font-semibold">Notifications Windows sur l'iPhone</h2>
+      <h2 className="font-semibold">Notifications Windows sur le téléphone</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">
-        Choisis les apps dont les notifications sont envoyées à tes téléphones. Elles s'affichent quand l'app Dualo est ouverte sur l'iPhone (et à son ouverture, dans l'onglet Notifications).
+        Choisis les apps dont les notifications sont envoyées à tes téléphones. Elles s'affichent quand l'app Dualo est ouverte sur le téléphone (et à son ouverture, dans l'onglet Notifications).
       </p>
       <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card">
         {!apps ? (

@@ -17,7 +17,7 @@
   --color-sunken: #eef0f6;
   --color-line: #e4e7ef;
   --color-fg: #0b1020;
-  --color-faint: #9aa1b2;
+  --color-faint: #687089;
   --color-hover: #f0f2f8;
   --color-selected: #e8eeff;
 }
@@ -30,7 +30,7 @@
     --color-sunken: #0e1426;
     --color-line: #232b45;
     --color-fg: #eef1f8;
-    --color-faint: #6b7390;
+    --color-faint: #8b94b3;
     --color-hover: #1a2240;
     --color-selected: #1c2a5c;
   }
@@ -123,6 +123,7 @@ body {
   margin: 0;
   background: var(--color-canvas);
   color: var(--color-fg);
+  letter-spacing: -0.005em;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -140,10 +141,10 @@ button {
 }
 
 .pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--safe-t);
 }
 .pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--safe-b);
 }
 
 .scrollbar-thin {
@@ -206,4 +207,478 @@ button {
 .dualo-cursor[data-kind="ibeam"] .cursor-ibeam,
 .dualo-cursor[data-kind="hand"] .cursor-hand {
   display: block;
+}
+
+/* ---------- the scene: ribbons of light behind every page ---------- */
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #e9eefc url(/bg/rubans.webp) center / cover;
+}
+@media (prefers-color-scheme: dark) {
+  .scene {
+    background:
+      linear-gradient(rgb(11 16 32 / 0.5), rgb(11 16 32 / 0.72)),
+      #4c62dd url(/bg/rubans.webp) center / cover;
+    background-blend-mode: normal, multiply;
+  }
+}
+.display {
+  font-family: "Segoe UI Variable Display", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-weight: 680;
+  text-wrap: balance;
+}
+
+/* Room kept free at the bottom of the pages for the dock (the phone app sets --safe-t and --safe-b itself). */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --dock: 124px;
+}
+.no-dock {
+  --dock: 20px;
+}
+@media (max-width: 767px) {
+  :root {
+    --dock: calc(96px + var(--safe-b));
+  }
+  .no-dock {
+    --dock: 14px;
+  }
+}
+.pb-dock {
+  padding-bottom: var(--dock);
+}
+
+.dock {
+  background: rgb(255 255 255 / 0.78);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(11 16 32 / 0.05),
+    0 18px 34px -16px rgb(11 16 32 / 0.4);
+}
+@media (prefers-color-scheme: dark) {
+  .dock {
+    background: rgb(28 36 64 / 0.82);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.09),
+      0 18px 34px -16px rgb(0 0 0 / 0.8);
+  }
+}
+
+.dock.solid {
+  background: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .dock.solid {
+    background: #1b2340;
+  }
+}
+
+/* ---------- 3D keys: a base (the side of the key) and a face that goes down when pressed ---------- */
+.key {
+  --s1: #d5dae5;
+  --s2: #a9b2c4;
+  --f1: #fdfdff;
+  --f2: #e9ecf4;
+  --txt: #0b1020;
+  --sub: #545c74;
+  --rim: #ffffff;
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 22px;
+  background: linear-gradient(180deg, var(--s1), var(--s2));
+  box-shadow:
+    0 14px 18px -9px rgb(11 16 32 / 0.42),
+    inset 0 -2px 2px rgb(11 16 32 / 0.16),
+    inset 0 1px 1px color-mix(in srgb, var(--rim) 70%, transparent);
+  color: var(--txt);
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: box-shadow 0.12s ease-out;
+}
+.key .face {
+  position: absolute;
+  inset: 3px 6px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 17px;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--f1), var(--f2));
+  box-shadow:
+    inset 0 2px 1px color-mix(in srgb, var(--rim) 55%, transparent),
+    0 1px 2px rgb(11 16 32 / 0.18);
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.key .face.center {
+  align-items: center;
+  justify-content: center;
+}
+.key .label {
+  display: block;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.2;
+}
+@media (max-width: 639px) {
+  .key .face {
+    padding: 11px 9px 10px 10px;
+  }
+  .key .label {
+    font-size: 13px;
+    letter-spacing: -0.015em;
+  }
+}
+.key .hint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--sub);
+}
+@media (hover: hover) {
+  .key:hover:not(:disabled) .face {
+    filter: brightness(1.035);
+  }
+}
+.key:active:not(:disabled) .face,
+.key[aria-pressed="true"] .face {
+  transform: translateY(6px);
+  transition-duration: 0.05s;
+}
+.key:active:not(:disabled) {
+  box-shadow:
+    0 6px 9px -5px rgb(11 16 32 / 0.5),
+    inset 0 -2px 2px rgb(11 16 32 / 0.16);
+}
+.key:disabled {
+  opacity: 0.5;
+}
+.key:focus-visible {
+  outline-offset: 3px;
+  border-radius: 22px;
+}
+.key.blue {
+  --s1: #2c50dc;
+  --s2: #1a34a8;
+  --f1: #5577ff;
+  --f2: #2e5bff;
+  --txt: #fff;
+  --sub: #e8edff;
+}
+.key.aqua {
+  --s1: #0fb5a4;
+  --s2: #077a6f;
+  --f1: #5cf0df;
+  --f2: #14d9c4;
+  --txt: #06211e;
+  --sub: #0a4039;
+}
+.key.ink {
+  --s1: #20273f;
+  --s2: #05070f;
+  --f1: #39415f;
+  --f2: #161d33;
+  --txt: #fff;
+  --sub: #b9c2de;
+  --rim: #8f9ac0;
+}
+.key.red {
+  --s1: #b8282d;
+  --s2: #7d1316;
+  --f1: #f0605f;
+  --f2: #cf3439;
+  --txt: #fff;
+  --sub: #fff;
+}
+.key.add {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-fg) 22%, transparent);
+  color: var(--color-fg);
+}
+.key.add .face {
+  background: none;
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  .key {
+    --s1: #333d60;
+    --s2: #151b30;
+    --f1: #46527c;
+    --f2: #2c3658;
+    --txt: #f2f5ff;
+    --sub: #c0c9e4;
+    --rim: #8f9ac0;
+    box-shadow:
+      0 14px 18px -9px rgb(0 0 0 / 0.7),
+      inset 0 -2px 2px rgb(0 0 0 / 0.3),
+      inset 0 1px 1px rgb(255 255 255 / 0.14);
+  }
+  .key.ink {
+    --f1: #232b45;
+    --f2: #0d1326;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key .face {
+    transition: none;
+  }
+}
+
+/* A small lit screen set in the keyboard. */
+.lcd {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #0b1020;
+  color: #fff;
+  box-shadow:
+    inset 0 3px 8px #000,
+    0 1px 0 rgb(255 255 255 / 0.5);
+}
+@media (prefers-color-scheme: dark) {
+  .lcd {
+    box-shadow:
+      inset 0 3px 8px #000,
+      0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
+
+/* ---------- face to face (PC home) ---------- */
+.fan img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 4px solid #fff;
+  background: var(--color-sunken);
+  box-shadow: 0 18px 30px -14px rgb(11 16 32 / 0.5);
+  transform: translateX(var(--x)) translateY(var(--y)) rotate(var(--r));
+  transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.2, 1);
+  animation: deal 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.fan img:nth-child(1) {
+  --x: 2%;
+  --y: 14px;
+  --r: -9deg;
+}
+.fan img:nth-child(2) {
+  --x: 44%;
+  --y: 2px;
+  --r: -1deg;
+  animation-delay: 0.06s;
+}
+.fan img:nth-child(3) {
+  --x: 88%;
+  --y: 16px;
+  --r: 8deg;
+  animation-delay: 0.12s;
+}
+.fan:hover img:nth-child(1) {
+  --x: -4%;
+  --r: -13deg;
+}
+.fan:hover img:nth-child(2) {
+  --y: -8px;
+}
+.fan:hover img:nth-child(3) {
+  --x: 95%;
+  --r: 12deg;
+}
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateX(44%) translateY(40px) rotate(0);
+  }
+}
+.phone-in {
+  animation: phone-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes phone-in {
+  from {
+    opacity: 0;
+    transform: translateY(46px) scale(0.97);
+  }
+}
+/* Aqua light around the phone's screen: a file is over it, or has just gone in. */
+.phone-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 5px var(--color-aqua);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.phone-ring[data-on="true"] {
+  opacity: 1;
+}
+
+/* ---------- folders ---------- */
+.folder {
+  position: relative;
+  display: block;
+  aspect-ratio: 1.22;
+}
+.folder .back {
+  position: absolute;
+  inset: 9% 0 0;
+  border-radius: 6% 14px 16px 16px;
+  background: #1d3fc4;
+}
+.folder .back::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(100% - 14px);
+  width: 42%;
+  height: 24px;
+  border-radius: 12px 12px 0 0;
+  background: inherit;
+}
+.folder img {
+  position: absolute;
+  top: 1%;
+  left: 12%;
+  width: 42%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 3px solid #fff;
+  transform: rotate(-5deg);
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.folder img + img {
+  left: 45%;
+  top: 4%;
+  transform: rotate(6deg);
+}
+.folder .front {
+  position: absolute;
+  inset: 34% 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px 14px;
+  border-radius: 14px 14px 16px 16px;
+  background: linear-gradient(180deg, #5d80ff, #2e5bff);
+  box-shadow:
+    inset 0 2px 1px rgb(255 255 255 / 0.35),
+    0 -6px 14px -6px rgb(11 16 32 / 0.35),
+    0 16px 22px -14px rgb(23 52 168 / 0.75);
+  color: #fff;
+}
+.folder.aqua .back {
+  background: #078a7d;
+}
+.folder.aqua .front {
+  background: linear-gradient(180deg, #4decd9, #14d9c4);
+  color: #06211e;
+}
+@media (hover: hover) {
+  .folder:hover img {
+    transform: translateY(-9px) rotate(-8deg);
+  }
+  .folder:hover img + img {
+    transform: translateY(-9px) rotate(9deg);
+  }
+}
+
+/* ---------- the trackpad (phone) ---------- */
+.pad {
+  background: linear-gradient(180deg, #1b2340, #141a30);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+.pad-dot {
+  position: absolute;
+  top: -32px;
+  left: -32px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #14d9c4 0 20%, rgb(20 217 196 / 0.24) 22% 60%, transparent 62%);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.pad-dot[data-on="true"] {
+  opacity: 1;
+  transition-duration: 0.05s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fan img,
+  .phone-in {
+    animation: none;
+    transition: none;
+  }
+  .folder img {
+    transition: none;
+  }
+}
+
+/* Typing on the PC from the phone: the keyboard needs the room. */
+.typing .dock.fixed {
+  display: none;
+}
+
+/* ---------- the keyboard the keys sit in (PC) ---------- */
+.deck {
+  padding: 16px;
+  border-radius: 36px;
+  background: linear-gradient(180deg, #e3e7ef, #c3cad8);
+  box-shadow:
+    inset 0 2px 1px #fff,
+    inset 0 -3px 3px rgb(11 16 32 / 0.12),
+    0 34px 50px -26px rgb(11 16 32 / 0.5);
+}
+@media (prefers-color-scheme: dark) {
+  .deck {
+    background: linear-gradient(180deg, #1d2542, #111729);
+    box-shadow:
+      inset 0 2px 1px rgb(255 255 255 / 0.12),
+      0 34px 50px -26px #000;
+  }
+}
+
+.lcd-range {
+  height: 32px;
+  appearance: none;
+  background: linear-gradient(90deg, var(--color-aqua) var(--fill), rgb(255 255 255 / 0.2) var(--fill)) center / 100% 6px no-repeat;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.lcd-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #000;
+}
+.lcd-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.lcd-range:disabled {
+  cursor: default;
+}
+.lcd-range:disabled::-webkit-slider-thumb {
+  display: none;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AppWindow, Camera, Copy, Check, Globe, RefreshCw, RotateCcw, ShieldCheck, Wifi } from "lucide-react";
+import { pcOs } from "./os";
 import { api, type Pairing } from "./api";
 import { Dialog } from "./Dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -40,10 +41,9 @@ export function Pair() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-12 animate-rise">
-      <p className="text-sm font-medium text-brand">Connecter un appareil</p>
-      <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Scanne ce code avec ton iPhone</h1>
-      <p className="mt-2 max-w-xl text-muted-foreground">
+    <div className="mx-auto w-full max-w-4xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
+      <h1 className="display text-[32px] md:text-4xl">Scanne ce code avec ton téléphone</h1>
+      <p className="mt-4 max-w-xl text-muted-foreground">
         Une seule fois par appareil. Tu confirmeras sur ce PC, puis l'appareil retrouve ton PC tout seul sur le même Wi-Fi.
       </p>
 
@@ -54,7 +54,7 @@ export function Pair() {
               <AppWindow className="size-4" /> App Dualo (recommandé)
             </TabsTrigger>
             <TabsTrigger value="safari" className="gap-2 rounded-lg px-3.5">
-              <Globe className="size-4" /> Safari, sans app
+              <Globe className="size-4" /> Navigateur, sans app
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -97,14 +97,14 @@ export function Pair() {
         <ol className="space-y-3">
           {(useApp
             ? [
-                { icon: AppWindow, title: "Installe Expo Go", text: "Gratuit sur l'App Store. C'est lui qui fait tourner l'app Dualo pendant cette première version." },
+                { icon: AppWindow, title: "Installe Expo Go", text: "Gratuit sur l'App Store et Google Play. C'est lui qui fait tourner l'app Dualo pendant cette première version." },
                 { icon: Camera, title: "Scanne avec l'appareil photo", text: "Touche le lien qui apparaît : Dualo s'ouvre dans Expo Go." },
-                { icon: ShieldCheck, title: "Confirme sur ce PC", text: "Une fenêtre « Nouvel appareil » s'ouvre ici : clique sur Autoriser. Puis, sur l'iPhone, autorise le réseau local et tes photos." },
+                { icon: ShieldCheck, title: "Confirme sur ce PC", text: "Une fenêtre « Nouvel appareil » s'ouvre ici : clique sur Autoriser. Puis, sur le téléphone, autorise le réseau local et tes photos." },
               ]
             : [
-                { icon: Wifi, title: "Même Wi-Fi", text: "Vérifie que ton iPhone est connecté au même réseau que ce PC." },
-                { icon: Camera, title: "Ouvre l'appareil photo", text: "Vise le code, puis touche le lien qui apparaît (ou ouvre l'adresse du PC dans Safari et tape le code)." },
-                { icon: ShieldCheck, title: "Confirme sur ce PC", text: "Clique sur Autoriser dans la fenêtre « Nouvel appareil ». Si Windows demande d'autoriser Node.js sur le réseau, choisis « Réseaux privés »." },
+                { icon: Wifi, title: "Même Wi-Fi", text: "Vérifie que ton téléphone est connecté au même réseau que ce PC." },
+                { icon: Camera, title: "Ouvre l'appareil photo", text: "Vise le code, puis touche le lien qui apparaît (ou ouvre l'adresse du PC dans le navigateur et tape le code)." },
+                { icon: ShieldCheck, title: "Confirme sur ce PC", text: "Clique sur Autoriser dans la fenêtre « Nouvel appareil »." + (pcOs() === "windows" ? " Si Windows demande d'autoriser Node.js sur le réseau, choisis « Réseaux privés »." : "") },
               ]
           ).map((s, i) => (
             <li key={i} className="flex gap-4 rounded-2xl border border-line bg-panel p-4">
@@ -128,7 +128,7 @@ export function Pair() {
               </>
             ) : (
               <>
-                <span className="font-semibold text-fg">Astuce :</span> dans Safari, touche Partager puis « Sur l'écran d'accueil » pour avoir Dualo comme une app.
+                <span className="font-semibold text-fg">Astuce :</span> dans le menu du navigateur (Partager sur iPhone), touche « Sur l'écran d'accueil » pour avoir Dualo comme une app.
               </>
             )}
           </li>

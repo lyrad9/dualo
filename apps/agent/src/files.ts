@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadConfig, type Root } from "./config.ts";
 import { HttpError } from "./http.ts";
+import { OS_NAME } from "./platform.ts";
 
 export type Kind = "folder" | "image" | "video" | "audio" | "document" | "archive" | "code" | "other";
 export type Entry = { name: string; path: string; kind: Kind; size: number; mtime: number; ext: string };
@@ -65,7 +66,7 @@ export async function listDir(root: Root, rel: string | null): Promise<Entry[]> 
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT") throw new HttpError(404, "Dossier introuvable");
     if (code === "ENOTDIR") throw new HttpError(400, "Ce n'est pas un dossier");
-    if (code === "EPERM" || code === "EACCES") throw new HttpError(403, "Accès refusé par Windows");
+    if (code === "EPERM" || code === "EACCES") throw new HttpError(403, `Accès refusé par ${OS_NAME}`);
     throw e;
   }
   const entries = await Promise.all(

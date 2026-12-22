@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, ClipboardPaste, Copy, FileIcon, Paperclip, Send } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Clip } from "./api";
+import { words } from "./os";
 import { Button } from "./ui";
 
 /** Copy to this device's clipboard, also on http pages where navigator.clipboard is missing. */
@@ -71,7 +72,7 @@ export function ClipboardPage({ local }: { local: boolean }) {
       const c = await api.sendClipboard(draft);
       setClip({ ...c, text: draft });
       setDraft("");
-      toast.success(local ? "Envoyé aux iPhones connectés" : "Copié dans le presse-papiers du PC");
+      toast.success(local ? "Envoyé aux téléphones connectés" : "Copié dans le presse-papiers du PC");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -80,7 +81,8 @@ export function ClipboardPage({ local }: { local: boolean }) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8 px-4 py-6">
+    <div className="mx-auto max-w-2xl space-y-8 px-4 pt-2 pb-6 md:pt-4 animate-rise">
+      <h1 className="display hidden text-4xl md:block">Presse-papiers</h1>
       <section>
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-semibold">Presse-papiers du PC</h2>
@@ -123,12 +125,12 @@ export function ClipboardPage({ local }: { local: boolean }) {
           ) : null}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Ctrl+C sur le PC (texte, capture d'écran, fichiers dans l'Explorateur) : c'est envoyé tout seul aux iPhones où l'app Dualo est ouverte. Texte et images vont dans leur presse-papiers, les fichiers dans Photos ou Fichiers › Dualo.
+          {words().copy} sur le PC (texte, capture d'écran, fichiers dans {words().files}) : c'est envoyé tout seul aux téléphones où l'app Dualo est ouverte. Texte et images vont dans leur presse-papiers, les fichiers dans Photos ou Fichiers › Dualo.
         </p>
       </section>
 
       <section>
-        <h2 className="font-semibold">{local ? "Envoyer aux iPhones" : "Mettre dans le presse-papiers du PC"}</h2>
+        <h2 className="font-semibold">{local ? "Envoyer aux téléphones" : "Mettre dans le presse-papiers du PC"}</h2>
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -139,7 +141,7 @@ export function ClipboardPage({ local }: { local: boolean }) {
           rows={4}
           className="mt-3 w-full resize-y rounded-2xl border border-line bg-panel px-4 py-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
         />
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <Button variant="primary" onClick={send} disabled={!draft.trim() || sending}>
             <Send className="size-4" /> Envoyer
           </Button>
@@ -154,7 +156,7 @@ export function ClipboardPage({ local }: { local: boolean }) {
                 setSending(true);
                 try {
                   setClip(await api.sendClipboardFile(f));
-                  toast.success("Dans le presse-papiers du PC : Ctrl+V pour coller");
+                  toast.success(`Dans le presse-papiers du PC : ${words().paste} pour coller`);
                 } catch (err) {
                   toast.error((err as Error).message);
                 } finally {

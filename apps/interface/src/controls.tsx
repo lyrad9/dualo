@@ -6,6 +6,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TypeIcon, type TypeIconName } from "./TypeIcon";
 
 export type SortKey = "name" | "date" | "size";
 export type SortDir = "asc" | "desc";
@@ -77,23 +78,33 @@ export function ViewToggle({ value, onChange }: { value: "grid" | "list"; onChan
 /** Pill-shaped filter chips (single choice). */
 export function Segmented<T extends string>({
   value, onChange, options, label, className,
-}: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; count?: number }[]; label: string; className?: string }) {
+}: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode; count?: number; icon?: TypeIconName }[]; label: string; className?: string }) {
   return (
     <ToggleGroup
       type="single"
       value={value}
       onValueChange={(v) => v && onChange(v as T)}
       aria-label={label}
-      className={cn("flex-wrap gap-1.5", className)}
+      spacing={2}
+      className={cn("flex-wrap", className)}
     >
       {options.map((o) => (
         <ToggleGroupItem
           key={o.value}
           value={o.value}
-          className="h-8 rounded-full border bg-card px-3 text-sm text-muted-foreground shadow-none first:rounded-full last:rounded-full data-[state=on]:border-primary/40 data-[state=on]:bg-accent data-[state=on]:font-medium data-[state=on]:text-accent-foreground"
+          className={cn(
+            "h-10 gap-2 rounded-full bg-card px-4 text-sm font-medium text-foreground shadow-[0_1px_3px_rgb(11_16_32/0.1)] transition-colors hover:bg-hover hover:text-foreground",
+            "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground",
+            o.icon && "pl-1.5",
+          )}
         >
+          {o.icon && (
+            <span className="flex size-7 items-center justify-center rounded-full bg-sunken in-data-[state=on]:bg-white">
+              <TypeIcon name={o.icon} className="size-[18px]" />
+            </span>
+          )}
           {o.label}
-          {o.count !== undefined && <span className="ml-1 text-xs tabular-nums opacity-60">{o.count}</span>}
+          {o.count !== undefined && <span className="text-[13px] font-normal tabular-nums opacity-65">{o.count}</span>}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -118,14 +129,14 @@ export function compareBy<T extends { name: string; mtime: number; size?: number
 
 /** File-type filter shared by the PC explorer and the iPhone pages. */
 export type KindFilter = "all" | "folder" | "image" | "video" | "audio" | "document" | "other";
-export const KIND_FILTERS: { value: KindFilter; label: string }[] = [
-  { value: "all", label: "Tout" },
-  { value: "folder", label: "Dossiers" },
-  { value: "image", label: "Images" },
-  { value: "video", label: "Vidéos" },
-  { value: "audio", label: "Audio" },
-  { value: "document", label: "Documents" },
-  { value: "other", label: "Autres" },
+export const KIND_FILTERS: { value: KindFilter; label: string; icon: TypeIconName }[] = [
+  { value: "all", label: "Tout", icon: "all" },
+  { value: "folder", label: "Dossiers", icon: "folder" },
+  { value: "image", label: "Images", icon: "image" },
+  { value: "video", label: "Vidéos", icon: "video" },
+  { value: "audio", label: "Audio", icon: "audio" },
+  { value: "document", label: "Documents", icon: "document" },
+  { value: "other", label: "Autres", icon: "other" },
 ];
 export function matchesKind(k: string, f: KindFilter): boolean {
   if (f === "all") return true;

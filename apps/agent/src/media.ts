@@ -6,16 +6,16 @@ import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
 import { HttpError } from "./http.ts";
 import { kindOf } from "./files.ts";
+import { FFMPEG, FFPROBE } from "./platform.ts";
 
 const THUMBS = join(CACHE_DIR, "thumbs");
 const HLS = join(CACHE_DIR, "hls");
 mkdirSync(THUMBS, { recursive: true });
 mkdirSync(HLS, { recursive: true });
 
-const FFMPEG = process.env.DUALO_FFMPEG || "ffmpeg";
-const FFPROBE = process.env.DUALO_FFPROBE || "ffprobe";
-
 let ffmpegOk: boolean | null = null;
+/** ffmpeg was installed or removed: check again at the next use. */
+export const forgetFfmpeg = () => void (ffmpegOk = null);
 export async function hasFfmpeg(): Promise<boolean> {
   if (ffmpegOk !== null) return ffmpegOk;
   ffmpegOk = await new Promise<boolean>((done) => {
@@ -68,7 +68,7 @@ export async function probe(abs: string): Promise<VideoInfo> {
   const key = await keyOf(abs);
   const hit = probeCache.get(key);
   if (hit) return hit;
-  if (!(await hasFfmpeg())) throw new HttpError(501, "ffmpeg n'est pas installé sur le PC");
+  if (!(await hasFfmpeg())) throw new HttpError(501, "Ce PC n'a pas ffmpeg : ajoute-le dans Dualo sur le PC, Réglages › Composants");
   const r = await run(FFPROBE, ["-v", "error", "-print_format", "json", "-show_streams", "-show_format", abs], 45_000);
   if (r.code !== 0) throw new HttpError(422, "Vidéo illisible");
   const j = JSON.parse(r.out);

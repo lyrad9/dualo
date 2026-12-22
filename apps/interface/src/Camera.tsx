@@ -143,7 +143,7 @@ export function CameraSend() {
       </div>
       <p className="text-xs text-muted-foreground">
         Garde cette page ouverte et l'écran allumé. Sur le PC, choisis la caméra « Dualo » dans Teams, Meet ou Zoom, ou regarde l'image dans Dualo
-        › Caméra du téléphone.
+        › Webcam.
       </p>
     </div>
   );
@@ -186,20 +186,19 @@ export function WebcamView() {
   }, []);
 
   return (
-    <div className="flex min-h-full flex-col bg-neutral-950 text-white">
-      <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
-        <Video className="size-5 text-white/70" />
-        <p className="font-semibold">Caméra du téléphone</p>
-        {state.live && state.device ? <span className="text-xs text-white/45">{state.device}{state.w ? ` · ${state.w}×${state.h}` : ""}</span> : null}
+    <div className="flex h-full flex-col">
+      <div className="hidden items-baseline gap-3 px-7 py-3 md:flex">
+        <h1 className="display text-4xl">Webcam</h1>
+        {state.live && state.device ? <span className="text-sm text-muted-foreground">{state.device}{state.w ? ` · ${state.w}×${state.h}` : ""}</span> : null}
       </div>
       <WebcamSetup />
       <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-        <img ref={img} alt="" className={state.live ? "max-h-[calc(100vh-140px)] max-w-full rounded-2xl" : "hidden"} />
+        <img ref={img} alt="" className={state.live ? "max-h-full max-w-full rounded-3xl shadow-[0_30px_44px_-20px_rgb(11_16_32/0.5)]" : "hidden"} />
         {!state.live && (
           <div className="max-w-md text-center">
-            <Spinner className="mx-auto size-7 text-white/50" />
+            <Spinner className="mx-auto size-7 text-brand" />
             <p className="mt-3 text-lg font-semibold">En attente du téléphone</p>
-            <p className="mt-2 text-sm text-white/65">
+            <p className="mt-2 text-sm text-muted-foreground">
               Sur le téléphone : app Dualo › Partager › <b>Utiliser comme webcam</b>, puis « Envoyer au PC ».
             </p>
           </div>
@@ -223,13 +222,16 @@ function WebcamSetup() {
       clearInterval(t);
     };
   }, []);
-  if (!w || !w.available) return null;
+  if (!w) return null;
+  if (!w.available) {
+    return <p className="mx-4 mt-3 text-sm text-muted-foreground">L'image s'affiche ici. La webcam « Dualo » pour Meet, Teams et Zoom n'existe pour l'instant que sur Windows 11.</p>;
+  }
   if (!w.installed) {
     return (
-      <div className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl border border-white/15 bg-white/5 p-4 sm:flex-row sm:items-center">
+      <div className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl bg-panel p-4 shadow-[0_18px_34px_-22px_rgb(11_16_32/0.45)] sm:flex-row sm:items-center">
         <div className="flex-1 text-sm">
           <p className="font-semibold">Webcam « Dualo » pour Meet, Teams, Zoom</p>
-          <p className="text-white/65">Installe-la une fois : Windows va te demander une confirmation. Ensuite, choisis « Dualo » comme caméra dans tes visios.</p>
+          <p className="text-muted-foreground">Installe-la une fois : Windows va te demander une confirmation. Ensuite, choisis « Dualo » comme caméra dans tes visios.</p>
         </div>
         <Button
           variant="primary"
@@ -254,7 +256,7 @@ function WebcamSetup() {
     );
   }
   return (
-    <p className="mx-4 mt-3 text-sm text-white/70">
+    <p className="mx-4 mt-3 text-sm text-muted-foreground">
       {w.state === "on"
         ? "Webcam « Dualo » active : choisis-la comme caméra dans Meet, Teams ou Zoom."
         : w.state === "error"

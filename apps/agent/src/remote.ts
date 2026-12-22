@@ -7,6 +7,7 @@ import { deviceOf, isLocal } from "./auth.ts";
 import { loadConfig, saveConfig, type Device } from "./config.ts";
 import { onRevoke } from "./devices.ts";
 import { notify as notifyNote } from "./notify.ts";
+import { features, FFMPEG, HELPER, IS_MAC, IS_WIN } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 
 /**
@@ -23,8 +24,9 @@ import { AGENT_DIR } from "./system.ts";
  * which moves instantly under the finger, and the agent reports the real position
  * and shape 30 times a second.
  *
- * Input: one long-lived PowerShell process (tray/input.ps1) replays mouse and
- * keyboard events with SendInput and answers "screens" / "pos" queries.
+ * Input: one long-lived process replays mouse and keyboard events and answers "screens" /
+ * "pos" queries: tray/input.ps1 (SendInput) on Windows, dualo-helper on macOS and Linux.
+ * There, ffmpeg films the screen with avfoundation (macOS) or x11grab (Linux).
  */
 
 type Quality = "low" | "medium" | "high";
@@ -36,7 +38,7 @@ const PRESETS: Record<Quality, { fps: number; width: number; kbps: number; q: nu
   high: { fps: 30, width: 1920, kbps: 8000, q: 5 },
 };
 
-type Screen = { x: number; y: number; w: number; h: number; primary: boolean; name: string; adapter?: string };
+type Screen = { x: number; y: number; w: number; h: number; primary: boolean; name: string; adapter?: string; index?: number; scale?: number };
 /** Virtual monitors (a TV or the iPhone used as a second screen) are created by a virtual display driver. */
 const isVirtual = (s: Screen) => /virtual|idd|parsec|spacedesk|usbmmidd/i.test(s.adapter ?? "");
 type Viewer = {
@@ -88,11 +90,16 @@ const lineWaiters: { prefix: string; resolve: (line: string) => void }[] = [];
 
 function ensureInput(): ChildProcess {
   if (input && input.exitCode === null) return input;
-  input = spawn(
-    "powershell.exe",
-    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(AGENT_DIR, "tray", "input.ps1")],
-    { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
-  );
+  const [file, args] = IS_WIN
+    ? ["powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", join(AGENT_DIR, "tray", "input.ps1")]]
+    : [HELPER, ["input"]];
+  input = spawn(file, args, { windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+  input.on("error", (e) => {
+    console.error(`[pilotage] ${e.message}`);
+    input = null;
+  });
+  input.stdin?.on("error", () => {}); // it stopped meanwhile: "exit" follows
+  inputBuf = "";
   input.stdout?.setEncoding("utf8");
   input.stdout?.on("data", (d: string) => {
     inputBuf += d;
@@ -175,18 +182,22 @@ function stopCursor(): void {
 
 // ---------- capture ----------
 
-let encoder: "h264_qsv" | "libx264" | null = null;
-async function pickEncoder(): Promise<"h264_qsv" | "libx264"> {
+/** The graphics chip's encoder: Intel Quick Sync on Windows, VideoToolbox on macOS. */
+const HARDWARE = IS_WIN ? "h264_qsv" : IS_MAC ? "h264_videotoolbox" : null;
+let encoder: "h264_qsv" | "h264_videotoolbox" | "libx264" | null = null;
+export const forgetEncoder = () => void (encoder = null);
+async function pickEncoder(): Promise<NonNullable<typeof encoder>> {
   if (encoder) return encoder;
+  if (!HARDWARE) return (encoder = "libx264");
   const ok = await new Promise<boolean>((done) => {
-    const p = spawn(process.env.DUALO_FFMPEG || "ffmpeg", [
+    const p = spawn(FFMPEG, [
       "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=s=320x240:r=10",
-      "-frames:v", "3", "-c:v", "h264_qsv", "-f", "null", "-",
+      "-frames:v", "3", "-c:v", HARDWARE, "-f", "null", "-",
     ], { windowsHide: true });
     p.on("error", () => done(false));
     p.on("exit", (code) => done(code === 0));
   });
-  encoder = ok && process.env.DUALO_NO_QSV !== "1" ? "h264_qsv" : "libx264";
+  encoder = ok && process.env.DUALO_NO_QSV !== "1" ? HARDWARE : "libx264";
   return encoder;
 }
 
@@ -213,19 +224,26 @@ function hex2(n: number) {
   return n.toString(16).padStart(2, "0");
 }
 
+/** What ffmpeg films: one monitor, without the mouse cursor. */
+function grabInput(s: Screen, fps: number): string[] {
+  if (IS_MAC) return ["-f", "avfoundation", "-framerate", String(fps), "-capture_cursor", "0", "-i", `Capture screen ${s.index ?? 0}:none`];
+  const size = `${s.w}x${s.h}`;
+  if (!IS_WIN) return ["-f", "x11grab", "-framerate", String(fps), "-draw_mouse", "0", "-video_size", size, "-i", `${process.env.DISPLAY || ":0"}+${s.x},${s.y}`];
+  return ["-f", "gdigrab", "-framerate", String(fps), "-draw_mouse", "0", "-offset_x", String(s.x), "-offset_y", String(s.y), "-video_size", size, "-i", "desktop"];
+}
+
 function startCaptureFor(key: string, codec: Codec, quality: Quality, screenIndex: number): void {
   if (captures.has(key)) return;
   const s = screens[screenIndex] ?? screens[0];
   const p = PRESETS[quality];
   // The WebAssembly decoder has no cropping: keep both sides multiples of 16.
   const align = codec === "h264b" ? 16 : 2;
-  const outW = Math.floor(Math.min(p.width, s.w) / align) * align;
+  const outW = Math.floor(Math.min(p.width, Math.round(s.w * (s.scale ?? 1))) / align) * align;
   const outH = Math.max(align, Math.round((s.h * outW) / s.w / align) * align);
   const grab = [
     "-hide_banner", "-loglevel", "error",
-    "-f", "gdigrab", "-framerate", String(p.fps), "-draw_mouse", "0",
-    "-offset_x", String(s.x), "-offset_y", String(s.y), "-video_size", `${s.w}x${s.h}`, "-i", "desktop",
-    "-vf", `scale=${outW}:${outH}:flags=fast_bilinear,format=${codec === "mjpeg" ? "yuvj420p" : codec === "h264" && encoder === "h264_qsv" ? "nv12" : "yuv420p"}`,
+    ...grabInput(s, p.fps),
+    "-vf", `scale=${outW}:${outH}:flags=fast_bilinear,format=${codec === "mjpeg" ? "yuvj420p" : codec === "h264" && encoder !== "libx264" ? "nv12" : "yuv420p"}`,
   ];
   let args: string[];
   if (codec === "mjpeg") {
@@ -237,6 +255,14 @@ function startCaptureFor(key: string, codec: Codec, quality: Quality, screenInde
       "-g", String(p.fps), "-bf", "0", "-async_depth", "1", "-low_delay_brc", "1", "-aud", "1",
       "-f", "h264", "pipe:1",
     ];
+  } else if (codec === "h264" && encoder === "h264_videotoolbox") {
+    args = [
+      ...grab, "-c:v", "h264_videotoolbox", "-realtime", "1", "-profile:v", "main",
+      "-b:v", `${p.kbps}k`, "-maxrate", `${Math.round(p.kbps * 1.5)}k`, "-bufsize", `${p.kbps}k`,
+      "-g", String(p.fps), "-bf", "0",
+      // This encoder writes no AUD, and we cut the stream on them.
+      "-bsf:v", "h264_mp4toannexb,h264_metadata=aud=insert", "-flush_packets", "1", "-f", "h264", "pipe:1",
+    ];
   } else {
     args = [
       ...grab,
@@ -245,9 +271,14 @@ function startCaptureFor(key: string, codec: Codec, quality: Quality, screenInde
       "-g", String(p.fps), "-x264-params", "aud=1:repeat-headers=1", "-f", "h264", "pipe:1",
     ];
   }
-  const proc = spawn(process.env.DUALO_FFMPEG || "ffmpeg", args, { windowsHide: true });
+  const proc = spawn(FFMPEG, args, { windowsHide: true });
   const cap: Capture = { key, proc, codec, screen: screenIndex, width: outW, height: outH, codecString: "avc1.4d401f", latest: null, frameId: 0 };
   captures.set(key, cap);
+  proc.on("error", (e) => {
+    // Not started (ffmpeg missing): no "exit" will come, a later viewer must be able to try again.
+    console.error(`[pilotage] ffmpeg : ${e.message}`);
+    if (captures.get(key) === cap) captures.delete(key);
+  });
   let errText = "";
   proc.stderr?.on("data", (d) => (errText = (errText + d).slice(-1500)));
 
@@ -287,7 +318,7 @@ function startCaptureFor(key: string, codec: Codec, quality: Quality, screenInde
     if (captures.get(key) === cap) captures.delete(key);
     if (code && code !== 255 && errText) console.error(`[pilotage] ffmpeg : ${errText.trim()}`);
     // Encoder trouble (driver update…): fall back to x264 for the next try.
-    if (codec === "h264" && encoder === "h264_qsv" && code && /qsv|mfx|device/i.test(errText)) encoder = "libx264";
+    if (codec === "h264" && encoder !== "libx264" && code && /qsv|mfx|device|videotoolbox/i.test(errText)) encoder = "libx264";
     // Still watched (screen resolution change, encoder crash): start again.
     if ([...viewers].some((v) => captureKey(v) === key)) setTimeout(() => startCaptureFor(key, codec, quality, screenIndex), 800);
   });
@@ -422,6 +453,10 @@ function bestMode(w: number, h: number): [number, number] {
 
 /** Make sure the virtual monitor is part of the desktop, at a size that fits the viewer. */
 async function startExtend(v: Viewer, w: number, h: number): Promise<void> {
+  if (!features.secondScreen) {
+    sendJson(v, { t: "extend", ok: false, reason: "Le second écran n'existe pour l'instant que sur un PC Windows." });
+    return;
+  }
   v.extend = true;
   console.log(`[second écran] demande ${w}x${h}, écrans: ${screens.map((s) => `${s.w}x${s.h} ${s.adapter ?? ""}`).join(" | ")}`);
   if (!screens.some(isVirtual)) {
@@ -436,7 +471,7 @@ async function startExtend(v: Viewer, w: number, h: number): Promise<void> {
   const virt = screens.find(isVirtual);
   console.log(`[second écran] après extension: ${screens.map((s) => `${s.w}x${s.h} ${s.adapter ?? ""}`).join(" | ")}`);
   if (!virt) {
-    sendJson(v, { t: "extend", ok: false, reason: "Pas d'écran virtuel : installe-le dans Dualo › Réglages › Second écran." });
+    sendJson(v, { t: "extend", ok: false, reason: "Pas d'écran virtuel : installe-le sur le PC, dans Dualo › Réglages › Composants." });
     return;
   }
   const [mw, mh] = bestMode(w, h);
@@ -470,6 +505,17 @@ async function stopExtendIfUnused(): Promise<void> {
     await new Promise((r) => setTimeout(r, 500));
     await loadScreens();
   }
+}
+
+/** The driver was just installed: Windows adds its screen to the desktop, keep it off until asked for. */
+export async function turnOffVirtualScreen(): Promise<void> {
+  for (let t = 0; t < 8 && !screens.some(isVirtual); t++) {
+    await new Promise((r) => setTimeout(r, 500));
+    await loadScreens();
+  }
+  if (!screens.some(isVirtual)) return;
+  extendedByUs = true;
+  await stopExtendIfUnused();
 }
 
 function handle(v: Viewer, m: Msg): void {
@@ -539,7 +585,28 @@ function handle(v: Viewer, m: Msg): void {
   }
 }
 
+/**
+ * macOS only films the screen and moves the mouse for apps the user allowed. Without that, the
+ * phone would show a bare wallpaper: open macOS's request, and say on the Mac what to do.
+ */
+async function checkMacPermissions(): Promise<void> {
+  if (!IS_MAC) return;
+  try {
+    const p = JSON.parse((await query("perm", "perm ")).slice(5)) as { screen: boolean; input: boolean };
+    if (p.screen && p.input) return;
+    sendInput("permask");
+    const missing = [!p.screen && "Enregistrement de l'écran", !p.input && "Accessibilité"].filter(Boolean).join(" et ");
+    notifyNote({ to: "pc", kind: "remote", title: "Autorise Dualo sur ce Mac", body: `Réglages Système › Confidentialité et sécurité › ${missing} : active Dualo, puis relance-le.` });
+  } catch {
+    /* helper not ready: asked again at the next connection */
+  }
+}
+
 // ---------- WebSocket ----------
+
+/** A device gone for less than that is still the same visit: the PC was already told. */
+const AWAY = 10 * 60_000;
+const lastSeen = new Map<string, number>();
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false });
 
@@ -562,6 +629,7 @@ wss.on("connection", async (ws: WebSocket, req: IncomingMessage, device: Device 
   });
   ws.on("close", () => {
     viewers.delete(v);
+    if (device) lastSeen.set(`${device.id} ${display}`, Date.now());
     notify();
     syncCaptures();
     void stopExtendIfUnused();
@@ -575,8 +643,9 @@ wss.on("connection", async (ws: WebSocket, req: IncomingMessage, device: Device 
 
   await Promise.all([loadScreens(), pickEncoder()]);
   if (ws.readyState !== ws.OPEN) return;
-  // Tell the PC when a phone starts piloting it (once per device, not per reconnection).
-  if (device && ![...viewers].some((x) => x.device?.id === device.id && x.display === display)) {
+  void checkMacPermissions();
+  // Tell the PC when a phone starts piloting it (once per device, not each time it comes back to the page).
+  if (device && Date.now() - (lastSeen.get(`${device.id} ${display}`) ?? 0) > AWAY && ![...viewers].some((x) => x.device?.id === device.id && x.display === display)) {
     notifyNote(
       display
         ? { to: "pc", kind: "remote", device: device.name, title: `${device.name} affiche l'écran du PC`, body: "Affichage seul : cet appareil ne contrôle pas le PC.", link: "#/devices" }
@@ -596,7 +665,7 @@ export function handleRemoteUpgrade(req: IncomingMessage, sock: Duplex, head: Bu
   if (url.pathname !== "/ws/remote") return false;
   // The PC itself has no reason to remote-control itself; only paired devices may.
   const device = isLocal(req) ? null : deviceOf(req, url);
-  const allowed = device !== null && loadConfig().remoteControl !== false;
+  const allowed = features.remote && device !== null && loadConfig().remoteControl !== false;
   if (!allowed && !(isLocal(req) && process.env.DUALO_ALLOW_LOCAL_REMOTE === "1")) {
     sock.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     sock.destroy();
@@ -614,10 +683,10 @@ export function stopRemote(): void {
   input?.kill();
 }
 
-// Warm up (PowerShell compiles input.ps1's C# on first start, ~2 s): the first
+// Warm up (on Windows, PowerShell compiles input.ps1's C# on first start, ~2 s): the first
 // remote session then shows the screen almost at once.
 setTimeout(() => {
-  if (loadConfig().remoteControl === false) return;
+  if (loadConfig().remoteControl === false || !features.remote) return;
   void loadScreens();
   void pickEncoder();
 }, 3000).unref();

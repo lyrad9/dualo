@@ -11,6 +11,10 @@ import { clearFeed, feed, markRead, notify, plural } from "./notify.ts";
 import { setWinApp, winApps } from "./winnotify.ts";
 import { findRoot, listDir, safePath, serveFile, kindOf } from "./files.ts";
 import { HttpError, readJson, readRaw, sendJson } from "./http.ts";
+import app from "../../desktop/package.json" with { type: "json" };
+import { cleanComponents, installComponents, listComponents, removeComponent, setupJob, setupNeeded, updateComponents } from "./components.ts";
+import { features, IS_WIN, OS } from "./platform.ts";
+import { reveal } from "./unix.ts";
 import { cleanCache, hasFfmpeg, hlsDir, playableDirectly, probe, startHls, stopAllTranscodes, thumbnail } from "./media.ts";
 import { receiveUpload, cleanName } from "./upload.ts";
 import { recycle, renameEntry } from "./actions.ts";
@@ -38,7 +42,7 @@ import {
   AGENT_DIR, autostartEnabled, listDrives, listSubdirs, openInBrowser, setAutostart, startTray, stopTray,
 } from "./system.ts";
 
-const VERSION = "0.1.0";
+const VERSION = app.version;
 const PUBLIC = join(AGENT_DIR, "public");
 const args = new Set(process.argv.slice(2));
 const firstRun = !existsSync(join(CONFIG_DIR, "config.json"));
@@ -86,6 +90,9 @@ const routes: Record<string, Handler> = {
       authorized: isAuthorized(req, url),
       local: isLocal(req),
       ffmpeg: await hasFfmpeg(),
+      os: OS,
+      features,
+      ...(isLocal(req) && setupNeeded() ? { setup: true } : {}),
     });
   },
 
@@ -329,7 +336,7 @@ const routes: Record<string, Handler> = {
       sendJson(res, 200, { recording: true });
     } else {
       const file = await stopRecording();
-      if (file) notify({ to: "pc", kind: "file", title: "Enregistrement de l'iPhone prêt", body: file });
+      if (file) notify({ to: "pc", kind: "file", title: "Enregistrement du téléphone prêt", body: file });
       sendJson(res, 200, { recording: false, file });
     }
   }),
@@ -496,6 +503,11 @@ const routes: Record<string, Handler> = {
       limit: Number(p.get("limit")) || undefined,
     }));
   },
+  "GET /api/history/thumb": localOnly(async (req, res, url) => {
+    const t = getTransfer(Number(url.searchParams.get("id")));
+    if (!t?.path || !existsSync(t.path) || (t.kind !== "image" && t.kind !== "video")) throw new HttpError(404, "Pas d'aperçu");
+    await serveFile(req, res, await thumbnail(t.path), { cache: "private, max-age=86400" });
+  }),
   "POST /api/history/clear": localOnly((_req, res) => {
     clearHistory();
     sendJson(res, 200, { ok: true });
@@ -505,8 +517,21 @@ const routes: Record<string, Handler> = {
     const { id } = await readJson<{ id: number }>(req);
     const t = getTransfer(Number(id));
     if (!t?.path || !existsSync(t.path)) throw new HttpError(404, "Ce fichier n'est plus à cet endroit");
-    spawn("explorer.exe", [`/select,${t.path}`], { detached: true, stdio: "ignore" }).unref();
+    if (!IS_WIN) reveal(t.path);
+    else spawn("explorer.exe", [`/select,${t.path}`], { detached: true, stdio: "ignore" }).unref();
     sendJson(res, 200, { ok: true });
+  }),
+
+  // ----- "Prépare ton PC" (PC only): the parts of Dualo the user chooses -----
+  "GET /api/components": localOnly(async (_req, res) => sendJson(res, 200, { components: await listComponents() })),
+  "GET /api/components/job": localOnly((_req, res) => sendJson(res, 200, setupJob())),
+  "POST /api/components/install": localOnly(async (req, res) => {
+    installComponents((await readJson<{ ids?: unknown }>(req)).ids);
+    sendJson(res, 200, setupJob());
+  }),
+  "POST /api/components/remove": localOnly(async (req, res) => {
+    removeComponent((await readJson<{ id?: unknown }>(req)).id);
+    sendJson(res, 200, setupJob());
   }),
 
   // ----- Windows firewall (PC only): one button adds the rules Dualo needs -----
@@ -567,7 +592,7 @@ const routes: Record<string, Handler> = {
   /** PC only: make a phone ring (?device=…, or every connected phone). */
   "POST /api/ring/phone": localOnly(async (_req, res, url) => {
     const ok = ringPhone(url.searchParams.get("device"), cfg.deviceName);
-    if (!ok) throw new HttpError(503, "Cet iPhone n'est pas connecté : l'app Dualo doit être ouverte.");
+    if (!ok) throw new HttpError(503, "Ce téléphone n'est pas connecté : l'app Dualo doit être ouverte.");
     sendJson(res, 200, { ok });
   }),
   "POST /api/actions": localOnly(async (req, res) => {
@@ -798,6 +823,8 @@ startAncs();
 startWebcam();
 server.listen(cfg.port, "0.0.0.0", () => {
   cleanCache();
+  cleanComponents();
+  void updateComponents();
   const lan = lanAddresses();
   console.log(`Dualo ${VERSION} — http://localhost:${cfg.port}`);
   for (const ip of lan) console.log(`  sur le réseau : http://${ip}:${cfg.port}`);

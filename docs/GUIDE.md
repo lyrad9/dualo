@@ -12,7 +12,9 @@ Ton iPhone et ton PC, reliés : depuis l'iPhone, tu parcours les dossiers du PC,
 
 Installe `apps/desktop/src-tauri/target/release/bundle/nsis/Dualo_0.1.0_x64-setup.exe` (installation pour ton compte, sans droits admin). Ensuite, Dualo se lance depuis le menu Démarrer : une fenêtre s'ouvre sur l'interface, et l'icône Dualo reste près de l'horloge quand tu fermes la fenêtre (clic droit › Quitter pour l'arrêter vraiment).
 
-- L'app embarque Node.js et l'agent : rien d'autre à installer, sauf ffmpeg (vidéos, aperçus, pilotage).
+- L'app embarque Node.js et l'agent : rien d'autre à télécharger.
+- **Prépare ton PC** : au premier lancement, Dualo liste ses composants avec leur utilité (pare-feu, ffmpeg, webcam, second écran, UxPlay, cloudflared). Tout ce qui manque est coché ; ce qui est déjà sur le PC est détecté, décoché, et Dualo s'en sert. Les composants cochés qui demandent un administrateur passent en une seule confirmation Windows. La même liste reste dans Réglages › Composants, pour ajouter ou retirer (`apps/agent/src/components.ts`).
+- ffmpeg, UxPlay et cloudflared sont livrés compressés dans l'installeur et décompressés dans `%LOCALAPPDATA%\Dualo\components` seulement s'ils sont choisis, sans Internet. Désinstaller Dualo les supprime ; pour enlever aussi la webcam et le pilote du second écran, retire-les d'abord dans Réglages › Composants.
 - Au démarrage de Windows, c'est l'app qui se relance, discrètement près de l'horloge.
 - Quand un iPhone pilote le PC, une notification Windows le signale.
 - Le serveur de l'app iPhone (Expo Go) est lancé depuis le dossier `apps/mobile/` du projet : garde le projet à sa place.
@@ -22,6 +24,26 @@ Recompiler l'app (Rust et les Build Tools C++ de Microsoft doivent être install
 ```powershell
 npm run desktop:build
 ```
+
+## App macOS et Linux (en préparation)
+
+Même app, même interface. Ce qui passe par PowerShell sous Windows est fait par `dualo-helper` (`apps/helper`, en Rust), qui parle le même protocole.
+
+| | macOS 13.5+ | Linux |
+| :-- | :-- | :-- |
+| Fichiers, vidéos, historique, tunnel | oui | oui |
+| Pilotage (écran, souris, clavier) | oui, après autorisation | session X11 seulement |
+| Presse-papiers, commandes, sonnerie | oui | oui |
+| Télécommande | Spotify et Musique ; touches multimédia pour le reste | via `playerctl` et `pactl` |
+| Pointeur laser | non | oui (X11) |
+| Webcam, second écran, AirPlay, notifications du système | non | non |
+
+- **Mac** : au premier pilotage, macOS demande deux autorisations (Réglages Système › Confidentialité et sécurité › « Enregistrement de l'écran » et « Accessibilité »). Active Dualo, puis relance-le. L'app n'est pas signée par un compte développeur Apple : à la première ouverture, il faut aussi l'autoriser en bas de « Confidentialité et sécurité ».
+- **Linux** : avec Wayland, tout marche sauf le pilotage. Choisis une session « Xorg » sur l'écran de connexion.
+
+Construire : `npm install` à la racine et dans `apps/desktop`, puis `npm run desktop:build` sur le système visé. Sur GitHub, le workflow « Apps macOS et Linux » (`.github/workflows/desktop.yml`) les construit, les essaie, et garde les paquets avec l'exécution.
+
+Vérifier un paquet sans sa fenêtre : `node apps/desktop/scripts/smoke.mjs <dossier des ressources>`. Vérifier depuis Windows que `apps/helper` compile pour les deux systèmes : `apps\helper\check.cmd`.
 
 ## Lancer Dualo sans l'app
 
@@ -106,7 +128,7 @@ Limites : les fenêtres lancées en administrateur et les confirmations Windows 
 - **Sur l'iPhone** (app ou Safari) : accueil › **Afficher l'écran du PC**.
 - **Recopie** : l'écran du PC tel quel (choix de l'écran s'il y en a plusieurs).
 - **Second écran** : un écran de plus pour Windows, à droite de l'écran du PC, où l'on glisse des fenêtres. Quand tu le choisis, Dualo étend le bureau sur l'écran virtuel, à la forme de l'appareil (1920×1080 pour une TV, format allongé pour un iPhone) ; quand plus personne ne l'utilise, Dualo remet « écran du PC uniquement » (sauf si le PC avait déjà un vrai deuxième écran).
-- **Écran virtuel** : pilote [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signé SignPath), installé une fois en administrateur avec `apps/agent/tray/install-vdd.ps1` (fichiers dans `%LOCALAPPDATA%\Dualo\vdd`, réglages du pilote dans `C:\VirtualDisplayDriver\vdd_settings.xml`). `apps/agent/tray/repair-vdd.ps1` répare une installation incomplète. Pour l'enlever : Gestionnaire de périphériques › Cartes graphiques › Virtual Display Driver › Désinstaller.
+- **Écran virtuel** : pilote [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) (MIT, signé SignPath), installé depuis « Prépare ton PC » ou Réglages › Composants (`apps/agent/tray/install-vdd.ps1`, fichiers livrés dans `vdd\`, réglages du pilote dans `C:\VirtualDisplayDriver\vdd_settings.xml`). `apps/agent/tray/repair-vdd.ps1` répare une installation incomplète. Pour l'enlever : Réglages › Composants si Dualo l'a installé, sinon Gestionnaire de périphériques › Cartes graphiques › Virtual Display Driver › Désinstaller.
 - Affichage seul : une TV ou un iPhone en mode écran ne peut ni cliquer ni taper sur le PC. Le PC est prévenu (« … affiche l'écran du PC »).
 - Les commandes (mode, écran, qualité, plein écran) s'affichent au moindre appui, y compris avec les flèches de la télécommande, et disparaissent seules.
 
@@ -131,7 +153,7 @@ Limites : les fenêtres lancées en administrateur et les confirmations Windows 
 
 ## Accès hors domicile
 
-- Réglages (sur le PC) › **Accès hors domicile** : Dualo ouvre un tunnel chiffré Cloudflare (`cloudflared`, gratuit, sans compte, livré avec l'app) et obtient une adresse `https://….trycloudflare.com`.
+- Réglages (sur le PC) › **Accès hors domicile** : Dualo ouvre un tunnel chiffré Cloudflare (`cloudflared`, gratuit, sans compte, à cocher dans Réglages › Composants) et obtient une adresse `https://….trycloudflare.com`.
 - Le tunnel arrive par un port local à part (4749). Tout ce qui passe par là est traité comme venant d'Internet : clé d'appareil obligatoire, pages réservées au PC (réglages, appareils, appairage, pare-feu…) fermées (`apps/agent/src/auth.ts` `viaTunnel`, `apps/agent/src/tunnel.ts`). Vérifié : 401 sans clé, 403 sur les pages du PC même avec une clé.
 - L'adresse change à chaque ouverture du tunnel : les téléphones connectés la reçoivent tout de suite (message `tunnel`) et la gardent. L'app iPhone essaie d'abord le Wi-Fi de la maison, puis l'adresse Internet, et revient au Wi-Fi dès que possible.
 - Limite actuelle : l'app iPhone tourne dans Expo Go, qui charge son code depuis le PC (Metro) sur le Wi-Fi ; hors de chez toi, elle doit déjà être ouverte. Avec notre propre app (compte Apple), elle marchera partout.
@@ -143,7 +165,7 @@ Limites : les fenêtres lancées en administrateur et les confirmations Windows 
 
 ## Voir l'écran de l'iPhone sur le PC (AirPlay)
 
-- **Récepteur** : [UxPlay](https://github.com/FDH2/UxPlay) officiel (GPL-3.0), programme séparé livré avec l'app dans `uxplay\` (avec la partie de GStreamer qu'il utilise). Dualo le lance au démarrage, sans fenêtre, le relance s'il s'arrête, et récupère la vidéo en RTP sur `127.0.0.1:5600` (`-vrtp`). Réglages : `-vsync no -al 0.1` (moins de délai), `-db -24:12` (son plus fort), `-reset 0 -nohold` (pas de coupure automatique).
+- **Récepteur** : [UxPlay](https://github.com/FDH2/UxPlay) officiel (GPL-3.0), programme séparé livré avec l'app, à cocher dans Réglages › Composants (avec la partie de GStreamer qu'il utilise). Dualo le lance au démarrage, sans fenêtre, le relance s'il s'arrête, et récupère la vidéo en RTP sur `127.0.0.1:5600` (`-vrtp`). Réglages : `-vsync no -al 0.1` (moins de délai), `-db -24:12` (son plus fort), `-reset 0 -nohold` (pas de coupure automatique).
 - **Sur l'iPhone** : Centre de contrôle › **Recopie de l'écran** › **Dualo**.
 - **Sur le PC** : Dualo › **Écran de l'iPhone** (`http://localhost:4747/#/iphone`), dans une coque d'iPhone dessinée selon le modèle (encoche, Dynamic Island ou bouton d'accueil). C'est cette page que Claude peut ouvrir pour étudier une app iPhone.
 - **Capture** (PNG dans Téléchargements) et **Enregistrer** (MP4 dans `Vidéos\Dualo`). Vision seulement : Windows ne peut pas piloter un iPhone.
@@ -218,7 +240,8 @@ dualo/
 ├── apps/
 │   ├── agent/       programme du PC (Node 24, TypeScript exécuté nativement, sans build)
 │   ├── interface/   interface de Dualo (React + Vite + Tailwind v4 + shadcn/ui), construite dans apps/agent/public
-│   ├── desktop/     app Windows (Tauri 2) : embarque l'agent, l'interface et Node
+│   ├── desktop/     app Windows, macOS et Linux (Tauri 2) : embarque l'agent, l'interface, Node et ffmpeg
+│   ├── helper/      souris, clavier, presse-papiers sous macOS et Linux (Rust)
 │   └── mobile/      app iPhone / Android (Expo SDK 58, Expo Router)
 ├── packages/
 │   └── brand/       logo, couleurs, icônes (source unique pour les apps et le site)
@@ -229,7 +252,7 @@ dualo/
 
 Développement de l'interface avec rechargement à chaud : lance l'agent, puis `npm run dev:interface` (port 5174, l'API est relayée vers l'agent).
 
-Options de l'agent : `--no-open` (pas de navigateur), `--no-tray`, `--no-metro` (pas de serveur pour l'app iPhone), `--autostart` (lancé par Windows), variable `DUALO_PORT` pour changer de port.
+Options de l'agent : `--no-open` (pas de navigateur), `--no-tray`, `--no-metro` (pas de serveur pour l'app iPhone), `--autostart` (lancé à l'ouverture de la session), variable `DUALO_PORT` pour changer de port.
 
 ## Licence
 

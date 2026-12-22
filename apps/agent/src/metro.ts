@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CACHE_DIR } from "./config.ts";
+import { IS_WIN } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 
 /**
@@ -85,7 +86,8 @@ function warmUp(): void {
 export function stopMetro(): void {
   if (!proc?.pid) return;
   // Metro spawns workers: kill the whole tree.
-  spawn("taskkill", ["/pid", String(proc.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" });
+  if (IS_WIN) spawn("taskkill", ["/pid", String(proc.pid), "/t", "/f"], { windowsHide: true, stdio: "ignore" });
+  else proc.kill(); // Metro stops its own workers
   proc = null;
   state = "off";
 }

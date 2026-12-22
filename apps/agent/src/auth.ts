@@ -4,6 +4,8 @@ import { networkInterfaces } from "node:os";
 import { parseCookies } from "./http.ts";
 import type { Device } from "./config.ts";
 import { deviceByToken, touchDevice } from "./devices.ts";
+import { IS_WIN } from "./platform.ts";
+import { routedInterface } from "./unix.ts";
 
 export const COOKIE = "dualo_token";
 
@@ -57,7 +59,12 @@ export function isAuthorized(req: IncomingMessage, url: URL): boolean {
 // Interfaces that have a default gateway are the real network (Wi-Fi / Ethernet), not
 // VirtualBox / Hyper-V adapters. Windows tells us which ones; ask once in the background.
 let routed = new Set<string>();
-export function detectRoutedAddresses(): Promise<void> {
+export async function detectRoutedAddresses(): Promise<void> {
+  if (!IS_WIN) {
+    const list = networkInterfaces()[await routedInterface()] ?? [];
+    routed = new Set(list.filter((ni) => ni.family === "IPv4").map((ni) => ni.address));
+    return;
+  }
   const ps =
     "Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | " +
     "ForEach-Object { $_.IPv4Address.IPAddress }";
@@ -75,7 +82,7 @@ export function lanAddresses(): string[] {
   for (const [name, list] of Object.entries(networkInterfaces())) {
     for (const ni of list ?? []) {
       if (ni.family !== "IPv4" || ni.internal) continue;
-      if (/vEthernet|VirtualBox|VMware|WSL|Hyper-V|Loopback/i.test(name)) continue;
+      if (/vEthernet|VirtualBox|VMware|WSL|Hyper-V|Loopback|^(docker|br-|veth|virbr|vmnet|bridge|utun|tailscale|zt)/i.test(name)) continue;
       // Virtual adapters often have a plain name ("Ethernet 2"): their hardware address gives
       // them away (VirtualBox 08:00:27 / 0a:00:27, VMware 00:50:56 / 00:0c:29, Hyper-V 00:15:5d).
       if (/^(08:00:27|0a:00:27|00:50:56|00:0c:29|00:05:69|00:1c:14|00:15:5d)/i.test(ni.mac)) continue;

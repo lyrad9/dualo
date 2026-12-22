@@ -6,15 +6,16 @@ import { Platform } from "react-native";
 /** How this phone presents itself to the PC: real model, system, and a stable id. */
 export function describeDevice() {
   const ipad = Platform.OS === "ios" && Platform.isPad;
-  const model = Device.modelName || (ipad ? "iPad" : "iPhone");
+  const android = Platform.OS === "android";
+  const model = Device.modelName || (android ? "Téléphone Android" : ipad ? "iPad" : "iPhone");
   // Since iOS 16 the device name is just "iPhone" unless Apple grants an entitlement: use the model then.
   const own = Constants.deviceName ?? "";
   const generic = !own || /^(iPhone|iPad)$/i.test(own.trim());
   return {
     name: generic ? model : own,
     model,
-    os: `${Device.osName ?? (ipad ? "iPadOS" : "iOS")} ${Device.osVersion ?? ""}`.trim(),
-    kind: ipad ? "ipad" : "iphone",
+    os: `${Device.osName ?? (android ? "Android" : ipad ? "iPadOS" : "iOS")} ${Device.osVersion ?? ""}`.trim(),
+    kind: android ? "android" : ipad ? "ipad" : "iphone",
   };
 }
 
