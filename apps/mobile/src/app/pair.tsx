@@ -82,7 +82,7 @@ export default function Pair() {
         ) : (
           <>
             <Text style={styles.big}>Demande refusée</Text>
-            <Text style={styles.hint}>Le PC n'a pas autorisé cet iPhone.</Text>
+            <Text style={styles.hint}>Le PC n'a pas autorisé ce téléphone.</Text>
             <Button title="Réessayer" onPress={() => setPhase("scan")} style={{ marginTop: 24, alignSelf: "stretch" }} />
           </>
         )}
@@ -100,13 +100,13 @@ export default function Pair() {
               <Text style={styles.close}>Scanner</Text>
             </Pressable>
           </View>
-          <Text style={[styles.hint, { marginTop: 12 }]}>Les deux sont affichés sur le PC, page « Connecter un appareil ».</Text>
+          <Text style={[styles.hint, { marginTop: 12 }]}>Les deux sont affichés sur le PC, dans « Connecter un appareil ».</Text>
           <Text style={styles.label}>Adresse du PC</Text>
           <TextInput
             value={host}
             onChangeText={setHost}
             placeholder="192.168.1.20:4747"
-            placeholderTextColor="#ffffff55"
+            placeholderTextColor="#8B94B3"
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="numbers-and-punctuation"
@@ -117,7 +117,7 @@ export default function Pair() {
             value={code}
             onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
             placeholder="••••••"
-            placeholderTextColor="#ffffff55"
+            placeholderTextColor="#8B94B3"
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             style={[styles.input, styles.code]}
@@ -164,7 +164,7 @@ export default function Pair() {
         {permission?.granted ? (
           <>
             <View style={styles.frame} />
-            <Text style={styles.hint}>{error ?? "Sur le PC : icône Dualo près de l'horloge › Connecter un appareil."}</Text>
+            <Text style={styles.hint}>{error ?? "Sur le PC : ouvre Dualo, puis « Connecter un appareil »."}</Text>
           </>
         ) : (
           <View style={styles.ask}>
@@ -181,19 +181,19 @@ export default function Pair() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#000" },
+  root: { flex: 1, backgroundColor: brand.ink },
   center: { alignItems: "center", justifyContent: "center", paddingHorizontal: 28 },
   overlay: { flex: 1, alignItems: "center", paddingHorizontal: 24 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", alignSelf: "stretch", paddingVertical: 12 },
-  title: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  big: { color: "#fff", fontSize: 24, fontWeight: "700", marginTop: 20, textAlign: "center" },
+  title: { color: "#fff", fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
+  big: { color: "#fff", fontSize: 32, letterSpacing: -0.9, fontWeight: "800", marginTop: 20, textAlign: "center" },
   close: { color: brand.aqua, fontSize: 16, fontWeight: "600" },
-  frame: { width: 250, height: 250, marginTop: 90, borderRadius: 28, borderWidth: 3, borderColor: brand.aqua },
-  hint: { color: "#fff", opacity: 0.85, fontSize: 15, lineHeight: 21, textAlign: "center", marginTop: 28 },
+  frame: { width: 250, height: 250, marginTop: 90, borderRadius: 40, borderWidth: 5, borderColor: brand.aqua },
+  hint: { color: "#fff", opacity: 0.9, fontSize: 16, lineHeight: 23, textAlign: "center", marginTop: 28 },
   ask: { flex: 1, justifyContent: "center", alignSelf: "stretch" },
   manual: { position: "absolute", bottom: 48 },
-  label: { color: "#ffffffaa", fontSize: 13, fontWeight: "600", alignSelf: "stretch", marginTop: 22, marginBottom: 6 },
-  input: { alignSelf: "stretch", height: 50, borderRadius: 14, backgroundColor: "#ffffff14", color: "#fff", paddingHorizontal: 16, fontSize: 17 },
+  label: { color: "#B9C2DE", fontSize: 15, fontWeight: "600", alignSelf: "stretch", marginTop: 22, marginBottom: 6 },
+  input: { alignSelf: "stretch", height: 54, borderRadius: 18, backgroundColor: "#1B2340", color: "#fff", paddingHorizontal: 16, fontSize: 17 },
   code: { fontSize: 26, letterSpacing: 10, textAlign: "center", fontVariant: ["tabular-nums"] },
   error: { color: "#F87171", marginTop: 14, textAlign: "center" },
 });

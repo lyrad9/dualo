@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { HttpError } from "./http.ts";
 import { loadConfig, saveConfig } from "./config.ts";
 import { notify } from "./notify.ts";
+import { IS_MAC, IS_WIN } from "./platform.ts";
+import { sendInput } from "./remote.ts";
+import * as unix from "./unix.ts";
 import { pcRinging, ringPc, stopPc } from "./ring.ts";
 
 /**
@@ -53,6 +56,25 @@ function run(file: string, args: string[]) {
   spawn(file, args, { detached: true, stdio: "ignore", windowsHide: true }).unref();
 }
 
+function runUnix(a: QuickAction) {
+  switch (a.kind) {
+    case "lock":
+      if (!IS_MAC) return unix.lockSession();
+      // ⌃⌘Q, macOS's own shortcut to lock the screen.
+      for (const k of ["17 down", "91 down", "81 tap", "91 up", "17 up"]) sendInput(`key ${k}`);
+      return;
+    case "sleep":
+    case "restart":
+    case "shutdown":
+    case "logoff":
+      return unix.power(a.kind);
+    case "open":
+      return unix.open(a.value ?? "");
+    case "command":
+      return unix.shell(a.value ?? "");
+  }
+}
+
 /** Run a command for a device (its name goes in the PC's notification feed). */
 export function runAction(id: string, who: string): void {
   const a = listActions().find((x) => x.id === id);
@@ -65,6 +87,7 @@ export function runAction(id: string, who: string): void {
   notify({ to: "pc", kind: "remote", title: `${who} : ${a.label}`, body: a.kind === "command" || a.kind === "open" ? (a.value ?? "") : "" });
   // Let the notification go out before the PC locks or goes to sleep.
   setTimeout(() => {
+    if (!IS_WIN) return runUnix(a);
     switch (a.kind) {
       case "lock":
         return run("rundll32.exe", ["user32.dll,LockWorkStation"]);

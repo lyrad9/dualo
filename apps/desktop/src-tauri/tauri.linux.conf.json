@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
+    "resources": {
+      "../../agent/dist/agent.mjs": "agent/dist/agent.mjs",
+      "../../agent/public/": "agent/public/",
+      "node/node": "node/node",
+      "helper/dualo-helper": "helper/dualo-helper",
+      "ffmpeg/": "ffmpeg/",
+      "cloudflared/": "cloudflared/"
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libglib2.0-bin",
+          "xdg-utils"
+        ],
+        "recommends": [
+          "playerctl",
+          "pulseaudio-utils",
+          "gstreamer1.0-plugins-good"
+        ],
+        "section": "utils"
+      },
+      "rpm": {
+        "depends": [
+          "glib2",
+          "xdg-utils"
+        ],
+        "recommends": [
+          "playerctl",
+          "pulseaudio-utils"
+        ]
+      }
+    }
+  }
+}

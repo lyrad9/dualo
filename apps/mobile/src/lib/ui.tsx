@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Switch, Text, useColorScheme, View, type ViewStyle } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { brand, useTheme } from "./theme";
 
@@ -15,6 +15,16 @@ export function Mark({ size = 56 }: { size?: number }) {
       <Path fill={brand.aqua} d="M101 36 H57 C44.9 36 35 45.9 35 58 V198 C35 210.1 44.9 220 57 220 H101 L69 188 V68 Z" />
       <Path fill={brand.blue} d="M125 36 H129 A92 92 0 0 1 129 220 H125 L93 188 H129 A58 60 0 0 0 129 68 H93 Z" />
     </Svg>
+  );
+}
+
+/** The ribbons of light behind every page, as on the PC. */
+export function Scene({ children }: { children: ReactNode }) {
+  const dark = useColorScheme() === "dark";
+  return (
+    <ImageBackground source={require("../../assets/rubans.webp")} resizeMode="cover" style={{ flex: 1, backgroundColor: dark ? brand.ink : "#E9EEFC" }}>
+      <View style={{ flex: 1, backgroundColor: dark ? "#0F1740E6" : "transparent" }}>{children}</View>
+    </ImageBackground>
   );
 }
 
@@ -70,7 +80,7 @@ export function Button({
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const t = useTheme();
-  return <View style={[s.card, { backgroundColor: t.card, borderColor: t.line }, style]}>{children}</View>;
+  return <View style={[s.card, { backgroundColor: t.card }, style]}>{children}</View>;
 }
 
 export function CardTitle({ children, description }: { children: string; description?: string }) {
@@ -85,7 +95,7 @@ export function CardTitle({ children, description }: { children: string; descrip
 
 export function SectionTitle({ children }: { children: string }) {
   const t = useTheme();
-  return <Text style={[s.section, { color: t.muted }]}>{children.toUpperCase()}</Text>;
+  return <Text style={[s.section, { color: t.text }]} accessibilityRole="header">{children}</Text>;
 }
 
 export function Separator() {
@@ -122,13 +132,13 @@ export function SwitchRow({
 }
 
 const s = StyleSheet.create({
-  btn: { borderRadius: 14, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, flexDirection: "row", gap: 8 },
+  btn: { borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 18, flexDirection: "row", gap: 8 },
   shadow: { shadowColor: brand.blue, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   btnText: { fontWeight: "600" },
-  card: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, padding: 16 },
+  card: { borderRadius: 24, padding: 18, shadowColor: "#0B1020", shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
   cardTitle: { fontSize: 16, fontWeight: "600" },
   cardDesc: { fontSize: 13.5, lineHeight: 19 },
-  section: { fontSize: 12, fontWeight: "600", letterSpacing: 0.6, marginTop: 26, marginBottom: 8, marginLeft: 4 },
+  section: { fontSize: 20, fontWeight: "700", letterSpacing: -0.4, marginTop: 32, marginBottom: 10, marginLeft: 2 },
   badge: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
   badgeDot: { width: 7, height: 7, borderRadius: 4 },
   badgeText: { fontSize: 12.5, fontWeight: "600" },

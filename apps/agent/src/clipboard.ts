@@ -2,9 +2,9 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
-import { CACHE_DIR, loadConfig } from "./config.ts";
+import { CACHE_DIR, FOLDERS, loadConfig } from "./config.ts";
+import { FFMPEG, IS_MAC, IS_WIN } from "./platform.ts";
 import { listDevices } from "./devices.ts";
 import { notify, plural } from "./notify.ts";
 import { broadcast, onPhoneClip, phoneStatus } from "./phone.ts";
@@ -24,7 +24,9 @@ import { record } from "./history.ts";
 const MAX_TEXT = 100_000;
 const MAX_FILES_BYTES = 1024 * 1024 * 1024; // files sent on Ctrl+C: 1 GB at most
 const CLIP_DIR = join(CACHE_DIR, "clip");
-const INBOX = join(homedir(), "Downloads", "Dualo");
+const INBOX = join(FOLDERS.downloads, "Dualo");
+/** How to paste, as written on this computer's keyboard. */
+const PASTE = IS_MAC ? "⌘V" : "Ctrl+V";
 mkdirSync(CLIP_DIR, { recursive: true });
 
 export type ClipKind = "none" | "text" | "image" | "files";
@@ -132,7 +134,7 @@ async function sendFiles(files: string[], folders: number) {
     return;
   }
   if (total > MAX_FILES_BYTES) {
-    notify({ to: "pc", kind: "info", title: "Trop lourd pour le presse-papiers", body: "Plus de 1 Go : envoie ces fichiers avec Dualo › iPhone › Envoyer." });
+    notify({ to: "pc", kind: "info", title: "Trop lourd pour le presse-papiers", body: "Plus de 1 Go : envoie ces fichiers avec Dualo › Fichiers › Envoyer." });
     return;
   }
   offered.clear();
@@ -216,7 +218,7 @@ export async function setPcText(text: string, from: string): Promise<void> {
 async function toPng(file: string): Promise<string | null> {
   const out = file.replace(/\.[^.]+$/, "") + "-conv.png";
   return new Promise((done) => {
-    const p = spawn(process.env.DUALO_FFMPEG || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-frames:v", "1", out], { windowsHide: true });
+    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", file, "-frames:v", "1", out], { windowsHide: true });
     p.on("exit", (code) => done(code === 0 && existsSync(out) ? out : null));
     p.on("error", () => done(null));
   });
@@ -254,7 +256,7 @@ export async function receiveFromPhone(body: Buffer, contentType: string, name: 
         await afterWrite();
         const id = rememberImage(png);
         current = { kind: "image", text: "", image: id, files: [], changedAt: Date.now(), from };
-        notify({ to: "pc", kind: "device", title: `Image copiée depuis ${from}`, body: "Ctrl+V pour la coller." });
+        notify({ to: "pc", kind: "device", title: `Image copiée depuis ${from}`, body: `${PASTE} pour la coller.` });
         record({ dir: "to-pc", via: "clipboard", name: `Image de ${from}.png`, size: body.length, device: deviceId, deviceName: from });
         return { kind: "image" };
       }
@@ -269,7 +271,7 @@ export async function receiveFromPhone(body: Buffer, contentType: string, name: 
   await query("clipsetfiles " + b64(out), "clipset", 5000);
   await afterWrite();
   current = { kind: "files", text: "", image: "", files: [{ name: basename(out), size: body.length }], changedAt: Date.now(), from };
-  notify({ to: "pc", kind: "file", title: `Fichier copié depuis ${from}`, body: `${basename(out)} : Ctrl+V dans l'Explorateur pour le coller (aussi dans Téléchargements › Dualo).` });
+  notify({ to: "pc", kind: "file", title: `Fichier copié depuis ${from}`, body: `${basename(out)} : ${PASTE} dans ${IS_WIN ? "l'Explorateur" : IS_MAC ? "le Finder" : "tes fichiers"} pour le coller (aussi dans Téléchargements › Dualo).` });
   record({ dir: "to-pc", via: "clipboard", name: basename(out), size: body.length, device: deviceId, deviceName: from, path: out });
   return { kind: "files", file: out };
 }
@@ -279,7 +281,7 @@ export function startClipboard(): void {
   // Text sent over the phone's live connection.
   onPhoneClip((text, deviceId) => {
     if (!enabled() || !text.trim() || (current.kind === "text" && text === current.text)) return;
-    const name = listDevices().find((d) => d.id === deviceId)?.name ?? "iPhone";
+    const name = listDevices().find((d) => d.id === deviceId)?.name ?? "Téléphone";
     void setPcText(text, name).then(() => {
       broadcast({ type: "clip", kind: "text", text: text.slice(0, MAX_TEXT), from: name }, deviceId);
       notify({ to: "pc", kind: "device", title: `Copié depuis ${name}`, body: text.length > 80 ? text.slice(0, 80) + "…" : text });

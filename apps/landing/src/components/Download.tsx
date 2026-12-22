@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Dict } from "@/content/types";
-import { PLAY_URL, WEB_URL, WINDOWS_URL } from "@/lib/links";
+import { WEB_URL } from "@/lib/links";
 
 type Os = "pc" | "android" | "ios";
 
@@ -53,29 +53,6 @@ export function Roll({ children }: { children: string }) {
   return <span>{children}</span>;
 }
 
-export function WindowsButton({ d, primary }: { d: Dict; primary: boolean }) {
-  return (
-    <a href={WINDOWS_URL} className={`${base} ${primary ? "btn-primary" : "btn-secondary"}`}>
-      <WindowsIcon />
-      <Roll>{d.download.windows}</Roll>
-    </a>
-  );
-}
-
-export function PlayButton({ d, primary }: { d: Dict; primary: boolean }) {
-  return (
-    <a href={PLAY_URL} className={`${base} ${primary ? "btn-primary" : "btn-secondary"} gap-2.5`} rel="noopener">
-      <span className={primary ? "rounded-[8px] bg-white p-1.5" : ""}>
-        <PlayIcon />
-      </span>
-      <span className="flex flex-col items-start leading-none">
-        <span className={`text-[10px] font-medium ${primary ? "text-white/75" : "text-muted"}`}>{d.download.playTop}</span>
-        <span className="mt-0.5"><Roll>{d.download.play}</Roll></span>
-      </span>
-    </a>
-  );
-}
-
 /** Les deux boutons du hero : « Télécharger » (vers la page de choix) et « Version web ». */
 export function DownloadButtons({ d, align = "center", note = true }: { d: Dict; align?: "center" | "start"; note?: boolean }) {
   const justify = align === "center" ? "justify-center" : "justify-start";
@@ -91,7 +68,7 @@ export function DownloadButtons({ d, align = "center", note = true }: { d: Dict;
           </span>
           <Roll>{d.download.get}</Roll>
         </a>
-        <a href={WEB_URL} className={`${base} btn-secondary !text-brand w-full sm:w-auto`} rel="noopener">
+        <a href={WEB_URL ?? `${d.download.href}#web`} className={`${base} btn-secondary !text-brand w-full sm:w-auto`} rel="noopener">
           <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9.2" />
             <path d="M2.8 12h18.4M12 2.8c2.6 2.7 3.9 5.7 3.9 9.2s-1.3 6.5-3.9 9.2c-2.6-2.7-3.9-5.7-3.9-9.2S9.4 5.5 12 2.8z" />

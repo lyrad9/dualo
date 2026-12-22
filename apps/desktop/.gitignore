@@ -3,3 +3,8 @@ src-tauri/node/
 src-tauri/gen/
 src-tauri/uxplay/
 src-tauri/cloudflared/
+src-tauri/ffmpeg/
+src-tauri/helper/
+src-tauri/packages/
+src-tauri/base-id.txt
+*.key

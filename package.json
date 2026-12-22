@@ -2,7 +2,7 @@
   "name": "dualo",
   "private": true,
   "version": "0.1.0",
-  "description": "Relie ton iPhone et ton PC : parcours, lis et échange tes fichiers dans les deux sens.",
+  "description": "Relie ton téléphone et ton ordinateur : parcours, lis et échange tes fichiers dans les deux sens.",
   "workspaces": [
     "apps/agent",
     "apps/interface"

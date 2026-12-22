@@ -10,6 +10,7 @@ import { Button, Empty, IconButton, KindIcon, Spinner } from "./ui";
 import { UPLOADED_EVENT, useUploads } from "./Uploads";
 import { pcSource, Viewer } from "./Viewer";
 
+import { words } from "./os";
 import { usePhoneStatus } from "./Phone";
 import { toast } from "sonner";
 import { Smartphone } from "lucide-react";
@@ -122,7 +123,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
   const sendItems = (paths: string[]): MenuItem[] =>
     phones.length
       ? phones.map((p) => ({ label: `Envoyer à ${p.name}`, icon: <Smartphone className="size-4" />, onSelect: () => void sendTo(paths, p) }))
-      : [{ label: "Envoyer à un appareil", icon: <Smartphone className="size-4" />, onSelect: () => toast.info("Aucun appareil connecté : ouvre l'app Dualo sur l'iPhone.") }];
+      : [{ label: "Envoyer à un appareil", icon: <Smartphone className="size-4" />, onSelect: () => toast.info("Aucun appareil connecté : ouvre l'app Dualo sur le téléphone.") }];
   const menuFor = (e: Entry): MenuItem[] => [
     { label: "Renommer", icon: menuIcons.rename, onSelect: () => setRenaming(e) },
     ...(e.kind === "folder" ? [] : [{ label: "Télécharger", icon: menuIcons.download, onSelect: () => downloadAll([fileUrl(root, e.path, true)]) }]),
@@ -155,10 +156,10 @@ export function Explorer({ root, path }: { root: string; path: string }) {
       onDragLeave={(e) => e.currentTarget === e.target && setDragging(false)}
       onDrop={onDrop}
     >
-      {/* header */}
-      <div className="sticky top-0 z-20 border-b border-line bg-canvas/85 backdrop-blur-xl">
-        {selecting && (
-          <div className="absolute inset-0 z-10 flex items-center gap-2 bg-selected px-4 sm:px-6 animate-rise">
+      {/* floats over the page, so that nothing moves when it appears */}
+      {selecting && (
+        <div className="sticky top-2 z-30 h-0">
+          <div className="mx-3 flex h-14 items-center gap-2 rounded-2xl bg-raised px-3 shadow-lg ring-1 ring-line sm:mx-5 animate-rise">
             <IconButton label="Annuler la sélection" onClick={() => setSelected(new Set())}>
               <X className="size-4.5" />
             </IconButton>
@@ -181,9 +182,13 @@ export function Explorer({ root, path }: { root: string; path: string }) {
               <Trash2 className="size-4.5" />
             </IconButton>
           </div>
-        )}
+        </div>
+      )}
+
+      {/* header: no background, it scrolls away with the page */}
+      <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
-          <nav className="hidden min-w-0 flex-1 items-center gap-1 text-sm md:flex" aria-label="Fil d'Ariane">
+          <nav className="hidden min-w-0 flex-1 items-center gap-1 text-xl md:flex" aria-label="Fil d'Ariane">
             <a href={href({ name: "pc", root, path: "" })} className="shrink-0 rounded-lg px-1.5 py-1 font-semibold text-fg hover:bg-hover">
               {data?.root.name ?? "…"}
             </a>
@@ -226,20 +231,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
               </button>
             )}
           </label>
-        </div>
-        <div className="flex items-center gap-2 px-4 pb-3 sm:px-6">
-          <div className="min-w-0 flex-1 overflow-x-auto scrollbar-thin">
-            {data && data.entries.length > 0 && (
-              <Segmented
-                label="Type de fichier"
-                value={kind}
-                onChange={setKind}
-                className="flex-nowrap"
-                options={KIND_FILTERS.filter((f) => f.value === "all" || (counts[f.value] ?? 0) > 0).map((f) => ({ ...f, count: counts[f.value] }))}
-              />
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             <SortMenu
               value={sort}
               onChange={(v) => {
@@ -254,6 +246,19 @@ export function Explorer({ root, path }: { root: string; path: string }) {
                 save("dualo.view", v);
               }}
             />
+          </div>
+        </div>
+        <div className="flex items-center gap-2 px-4 pb-3 sm:px-6">
+          <div className="-mx-1 -my-1 min-w-0 flex-1 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+            {data && data.entries.length > 0 && (
+              <Segmented
+                label="Type de fichier"
+                value={kind}
+                onChange={setKind}
+                className="flex-nowrap"
+                options={KIND_FILTERS.filter((f) => f.value === "all" || (counts[f.value] ?? 0) > 0).map((f) => ({ ...f, count: counts[f.value] }))}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -355,9 +360,9 @@ export function Explorer({ root, path }: { root: string; path: string }) {
         }}
       >
         <p>
-          {deleting?.length === 1 ? `« ${deleting[0].name} » va` : `${deleting?.length} éléments vont`} dans la Corbeille de Windows.
+          {deleting?.length === 1 ? `« ${deleting[0].name} » va` : `${deleting?.length} éléments vont`} dans {words().trash}.
         </p>
-        <p>Tu pourras les récupérer depuis la Corbeille du PC.</p>
+        <p>Tu pourras les récupérer depuis cette corbeille.</p>
       </ConfirmDialog>
 
       <NewFolderDialog
@@ -401,7 +406,7 @@ export function Thumb({ entry, root, className }: { entry: Entry; root: string; 
         </>
       ) : (
         <div className="flex size-full items-center justify-center">
-          <KindIcon kind={entry.kind} className={entry.kind === "folder" ? "size-12" : "size-10"} />
+          <KindIcon kind={entry.kind} className="size-14" />
         </div>
       )}
     </div>

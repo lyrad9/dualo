@@ -1,11 +1,12 @@
-// Dualo for Windows: a window around the Dualo interface, the icon near the clock,
+// Dualo for Windows, macOS and Linux: a window around the Dualo interface, the icon near the clock,
 // and the Node agent (bundled with the app) started and stopped with it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod update;
 
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
-use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -19,17 +20,31 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
-const PORT: u16 = 4747;
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Where the agent listens. DUALO_PORT is a per-run override, as in the agent itself.
+fn port() -> u16 {
+    std::env::var("DUALO_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(4747)
+}
 
 struct Agent(Mutex<Option<Child>>);
 
 /// Set when Dualo is quitting, so the watchdog does not restart the agent.
 static QUITTING: AtomicBool = AtomicBool::new(false);
 
-/// %LOCALAPPDATA%/Dualo/cache/agent.log: what the agent prints, and when the app (re)starts it.
+/// The agent's cache folder (CACHE_DIR in apps/agent/src/config.ts).
+fn cache_dir() -> Option<PathBuf> {
+    let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if cfg!(windows) {
+        Some(var("LOCALAPPDATA")?.join("Dualo").join("cache"))
+    } else if cfg!(target_os = "macos") {
+        Some(var("HOME")?.join("Library/Caches/Dualo"))
+    } else {
+        Some(var("XDG_CACHE_HOME").or_else(|| Some(var("HOME")?.join(".cache")))?.join("dualo"))
+    }
+}
+
+/// agent.log, in that folder: what the agent prints, and when the app (re)starts it.
 fn log_file() -> Option<File> {
-    let dir = PathBuf::from(std::env::var("LOCALAPPDATA").ok()?).join("Dualo").join("cache");
+    let dir = cache_dir()?;
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join("agent.log");
     // Keep it small: start over past 1 MB.
@@ -40,13 +55,13 @@ fn log_file() -> Option<File> {
 fn log(msg: &str) {
     if let Some(mut f) = log_file() {
         let t = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let _ = writeln!(f, "[dualo.exe {t}] {msg}");
+        let _ = writeln!(f, "[dualo {t}] {msg}");
     }
 }
 
 /// Tiny HTTP client for the local agent (no extra dependency needed).
 fn http(method: &str, path: &str, body: &str) -> Option<String> {
-    let addr: SocketAddr = ([127, 0, 0, 1], PORT).into();
+    let addr: SocketAddr = ([127, 0, 0, 1], port()).into();
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(600)).ok()?;
     s.set_read_timeout(Some(Duration::from_secs(3))).ok()?;
     write!(
@@ -91,14 +106,23 @@ fn start_agent(app: &AppHandle) -> Option<Child> {
             thread::sleep(Duration::from_millis(200));
         }
     }
-    let node = plain(app.path().resolve("node/node.exe", BaseDirectory::Resource).ok()?);
+    let node = if cfg!(windows) { "node/node.exe" } else { "node/node" };
+    let node = plain(app.path().resolve(node, BaseDirectory::Resource).ok()?);
     let script = plain(app.path().resolve("agent/dist/agent.mjs", BaseDirectory::Resource).ok()?);
     let mut cmd = Command::new(&node);
-    cmd.arg(&script).args(["--no-tray", "--no-open"]).creation_flags(CREATE_NO_WINDOW);
+    cmd.arg(&script).args(["--no-tray", "--no-open"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
     if let Some(dir) = script.parent() {
         cmd.current_dir(dir);
     }
-    if let Ok(exe) = std::env::current_exe() {
+    // What "start with the session" must run. An AppImage runs from a temporary folder: its real
+    // path is in APPIMAGE.
+    if let Some(exe) = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok()) {
         cmd.env("DUALO_APP_EXE", exe);
     }
     if let Some(dir) = mobile_dir() {
@@ -125,7 +149,8 @@ fn show(app: &AppHandle, hash: &str) {
     if let Some(w) = app.get_webview_window("main") {
         if !hash.is_empty() {
             let _ = w.eval(&format!(
-                "if (location.port === '{PORT}') location.hash = '{hash}'; else location.replace('index.html{hash}');"
+                "if (location.port === '{}') location.hash = '{hash}'; else location.replace('index.html{hash}');",
+                port()
             ));
         }
         let _ = w.unminimize();
@@ -137,7 +162,7 @@ fn show(app: &AppHandle, hash: &str) {
 /// Warn on the PC whenever an iPhone takes control of it.
 fn watch_remote(app: AppHandle) {
     thread::spawn(move || {
-        let mut piloted = false;
+        let mut last_piloted = SystemTime::UNIX_EPOCH;
         let mut synced_autostart = false;
         let mut last_restart = SystemTime::UNIX_EPOCH;
         loop {
@@ -165,7 +190,7 @@ fn watch_remote(app: AppHandle) {
             }
             let Some(r) = http("GET", "/api/remote/status", "") else { continue };
             if !synced_autostart {
-                // Point "start with Windows" at this app instead of the bare agent.
+                // Point "start with the session" at this app instead of the bare agent.
                 if let Some(s) = http("GET", "/api/settings", "") {
                     if s.contains("\"autostart\":true") {
                         http("POST", "/api/settings/autostart", "{\"enabled\":true}");
@@ -174,37 +199,68 @@ fn watch_remote(app: AppHandle) {
                 synced_autostart = true;
             }
             let active = r.contains("\"active\":true");
-            if active && !piloted {
+            // The phone's home page pilots the PC: leaving it for a few minutes is still the same visit.
+            let same_visit = last_piloted.elapsed().map(|d| d < Duration::from_secs(600)).unwrap_or(false);
+            if active && !same_visit {
                 let _ = app
                     .notification()
                     .builder()
-                    .title("Ton iPhone pilote ce PC")
+                    .title("Un appareil pilote cet ordinateur")
                     .body("Pour l'arrêter : Dualo › Réglages › Pilotage.")
                     .show();
             }
             if let Some(tray) = app.tray_by_id("dualo") {
-                let _ = tray.set_tooltip(Some(if active { "Dualo - piloté depuis l'iPhone" } else { "Dualo - en marche" }));
+                let _ = tray.set_tooltip(Some(if active { "Dualo - piloté à distance" } else { "Dualo - en marche" }));
             }
-            piloted = active;
+            if active {
+                last_piloted = SystemTime::now();
+            }
         }
     });
 }
 
+/// Stops the agent (and the watchdog that would start it again) before the app is replaced.
+fn stop_agent_before_exit(app: &AppHandle) -> impl Fn() + Send + Sync + 'static {
+    let app = app.clone();
+    move || {
+        QUITTING.store(true, Ordering::SeqCst);
+        http("POST", "/api/quit", "{}");
+        if let Some(mut child) = app.state::<Agent>().0.lock().unwrap().take() {
+            thread::sleep(Duration::from_millis(400));
+            let _ = child.kill();
+        }
+    }
+}
+
 fn main() {
+    // Test builds only: another port and other folders, so that they never touch the real Dualo.
+    for pair in option_env!("DUALO_TEST_ENV").unwrap_or("").split(';') {
+        if let Some((k, v)) = pair.split_once('=') {
+            std::env::set_var(k, v);
+        }
+    }
     let hidden = std::env::args().any(|a| a == "--hidden");
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app, "")))
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("dualo-port")
+                .js_init_script(format!("window.DUALO_PORT = {};", port()))
+                .build(),
+        )
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![update::update_state, update::update_check, update::update_install])
+        .manage(update::Updates::default())
         .manage(Agent(Mutex::new(None)))
         .setup(move |app| {
             let handle = app.handle().clone();
-            log(&format!("démarrage de l'app{}", if hidden { " (avec Windows)" } else { "" }));
+            log(&format!("démarrage de l'app{}", if hidden { " (avec la session)" } else { "" }));
             let child = start_agent(&handle);
             *app.state::<Agent>().0.lock().unwrap() = child;
 
             let open = MenuItemBuilder::with_id("open", "Ouvrir Dualo").build(app)?;
-            let pair = MenuItemBuilder::with_id("pair", "Connecter un iPhone").build(app)?;
+            let pair = MenuItemBuilder::with_id("pair", "Connecter un appareil").build(app)?;
             let settings = MenuItemBuilder::with_id("settings", "Réglages").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "Quitter Dualo").build(app)?;
             let sep = PredefinedMenuItem::separator(app)?;
@@ -232,9 +288,10 @@ fn main() {
                 })
                 .build(app)?;
 
-            if !hidden {
+            if update::just_updated(&handle) || !hidden {
                 show(&handle, "");
             }
+            update::watch(handle.clone());
             watch_remote(handle);
             Ok(())
         })
@@ -248,8 +305,8 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("impossible de démarrer Dualo");
 
-    app.run(|app, event| {
-        if let RunEvent::Exit = event {
+    app.run(|app, event| match event {
+        RunEvent::Exit => {
             QUITTING.store(true, Ordering::SeqCst);
             http("POST", "/api/quit", "{}");
             if let Some(mut child) = app.state::<Agent>().0.lock().unwrap().take() {
@@ -257,5 +314,9 @@ fn main() {
                 let _ = child.kill();
             }
         }
+        // Clicking the Dock icon brings the closed window back.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => show(app, ""),
+        _ => {}
     });
 }

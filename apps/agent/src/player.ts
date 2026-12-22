@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
+import { IS_MAC, IS_WIN } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
+import * as unix from "./unix.ts";
 import { HttpError } from "./http.ts";
 import { sendInput } from "./remote.ts";
 
@@ -98,6 +100,12 @@ export async function playerState(): Promise<PlayerState> {
   if (last && Date.now() - lastAt < 700) return last;
   pending ??= (async () => {
     try {
+      if (!IS_WIN) {
+        const p = await unix.playing(THUMB_FILE);
+        last = { stateKnown: true, ...p, app: appName(p.app) };
+        lastAt = Date.now();
+        return last;
+      }
       const line = await query("mediastate " + Buffer.from(THUMB_FILE, "utf8").toString("base64"), "mediastate ", 15000);
       if (!line) throw new HttpError(503, "Le PC ne répond pas");
       const s = JSON.parse(line.slice(11)) as PlayerState;
@@ -133,6 +141,38 @@ const KEYS: Record<string, { vk: number; ext?: boolean; shift?: boolean }> = {
   "slide-white": { vk: 87 },
 };
 
+async function unixAction(action: string, value?: number): Promise<PlayerState> {
+  const now = last ?? (await playerState());
+  const percent = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
+  switch (action) {
+    case "playpause":
+    case "next":
+    case "prev":
+    case "stop":
+      if (!(await unix.control(action))) sendInput(`mediakey ${action === "stop" ? "playpause" : action}`);
+      break;
+    case "seek":
+      if (typeof value !== "number" || !Number.isFinite(value)) throw new HttpError(400, "Position manquante");
+      await unix.control("seek", value);
+      break;
+    case "volume":
+      if (typeof value !== "number" || !Number.isFinite(value)) throw new HttpError(400, "Volume manquant");
+      await unix.setVolume(percent(value));
+      break;
+    case "volume-up":
+    case "volume-down":
+      await unix.setVolume(percent(now.volume + (action === "volume-up" ? 5 : -5)));
+      break;
+    case "mute":
+      await unix.toggleMute(now.muted);
+      break;
+    default:
+      throw new HttpError(400, "Action inconnue");
+  }
+  lastAt = 0; // read the new state now
+  return playerState();
+}
+
 export async function playerAction(action: string, value?: number): Promise<PlayerState> {
   const k = KEYS[action];
   if (k) {
@@ -141,6 +181,7 @@ export async function playerAction(action: string, value?: number): Promise<Play
     if (k.shift) sendInput("key 16 up");
     return last ?? playerState();
   }
+  if (!IS_WIN) return unixAction(action, value);
   switch (action) {
     case "playpause":
     case "next":
@@ -173,4 +214,5 @@ export async function playerAction(action: string, value?: number): Promise<Play
 }
 
 // Load the media helpers once in the background, so the first visit is quick.
-setTimeout(() => void playerState().catch(() => {}), 4000).unref();
+// (Not on macOS: reading Spotify or Music asks for a permission, better when the page is opened.)
+if (!IS_MAC) setTimeout(() => void playerState().catch(() => {}), 4000).unref();

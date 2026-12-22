@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
+import { features } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 
 /**
@@ -44,12 +45,12 @@ function registered(): boolean {
 }
 
 export function webcamStatus() {
-  return { available: existsSync(RUNNER), installed: registered(), state, detail };
+  return { available: features.webcam && existsSync(RUNNER), installed: features.webcam && registered(), state, detail };
 }
 
 /** Start the camera (if installed) and keep it running. */
 export function startWebcam(): void {
-  if (runner || !existsSync(RUNNER) || !registered()) return;
+  if (runner || !features.webcam || !existsSync(RUNNER) || !registered()) return;
   state = "starting";
   const child = spawn(RUNNER, [], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
   runner = child;
@@ -82,21 +83,36 @@ export function stopWebcam(): void {
   runner = null;
 }
 
-/** One Windows confirmation: copy the source to ProgramData and register it (HKLM). */
-export function installWebcam(): Promise<ReturnType<typeof webcamStatus>> {
-  const log = join(CACHE_DIR, "webcam-install.log").replace(/'/g, "''");
+/** Copy the source to ProgramData and register it (HKLM). PowerShell, to run as administrator. */
+export function webcamInstallScript(): string {
   const src = SRC_DIR.replace(/'/g, "''");
   const dst = SYSTEM_DIR.replace(/'/g, "''");
   const name = dllName();
-  const inner = `try {
-"--- $(Get-Date)" | Add-Content -LiteralPath '${log}' -Encoding UTF8
-New-Item -ItemType Directory -Force -Path '${dst}' | Out-Null
-Copy-Item -LiteralPath '${src}\\DualoWebcam.dll' -Destination '${dst}\\${name}' -Force
+  return `New-Item -ItemType Directory -Force -Path '${dst}' | Out-Null
+Copy-Item -LiteralPath '${src}\\DualoWebcam.dll' -Destination '${dst}\\${name}' -Force -ErrorAction Stop
 $p = Start-Process regsvr32.exe -ArgumentList '/s', '"${dst}\\${name}"' -Wait -PassThru
-"regsvr32 ${name} : $($p.ExitCode)" | Add-Content -LiteralPath '${log}' -Encoding UTF8
+if ($p.ExitCode) { throw "regsvr32 : code $($p.ExitCode)" }
 # Older versions stay loaded by the camera service until it restarts: restart it, then tidy up.
 Restart-Service FrameServer -Force -ErrorAction SilentlyContinue
-Get-ChildItem -LiteralPath '${dst}' -Filter 'DualoWebcam*.dll' | Where-Object Name -ne '${name}' | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+Get-ChildItem -LiteralPath '${dst}' -Filter 'DualoWebcam*.dll' | Where-Object Name -ne '${name}' | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }`;
+}
+
+/** The opposite: unregister the source and delete it. */
+export function webcamRemoveScript(): string {
+  const dst = SYSTEM_DIR.replace(/'/g, "''");
+  return `$p = Start-Process regsvr32.exe -ArgumentList '/s', '/u', '"${dst}\\${dllName()}"' -Wait -PassThru
+if ($p.ExitCode) { throw "regsvr32 : code $($p.ExitCode)" }
+Restart-Service FrameServer -Force -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath '${dst}' -Filter 'DualoWebcam*.dll' | Remove-Item -Force -ErrorAction SilentlyContinue`;
+}
+
+/** One Windows confirmation, from the Camera page. */
+export function installWebcam(): Promise<ReturnType<typeof webcamStatus>> {
+  if (!features.webcam) return Promise.resolve(webcamStatus());
+  const log = join(CACHE_DIR, "webcam-install.log").replace(/'/g, "''");
+  const inner = `try {
+"--- $(Get-Date)" | Add-Content -LiteralPath '${log}' -Encoding UTF8
+${webcamInstallScript()}
 } catch { "ERREUR : $($_.Exception.Message)" | Add-Content -LiteralPath '${log}' -Encoding UTF8; exit 1 }`;
   const encoded = Buffer.from(inner, "utf16le").toString("base64");
   const outer = `try { $p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -PassThru -Wait -ArgumentList '-NoProfile -ExecutionPolicy Bypass -EncodedCommand ${encoded}'; exit $p.ExitCode } catch { "UAC : $($_.Exception.Message)" | Add-Content -LiteralPath '${log}' -Encoding UTF8; exit 5 }`;

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "resources": {
+      "../../agent/dist/agent.mjs": "agent/dist/agent.mjs",
+      "../../agent/public/": "agent/public/",
+      "node/node": "node/node",
+      "helper/dualo-helper": "helper/dualo-helper",
+      "ffmpeg/": "ffmpeg/",
+      "cloudflared/": "cloudflared/"
+    },
+    "macOS": {
+      "minimumSystemVersion": "13.5",
+      "signingIdentity": "-"
+    }
+  }
+}

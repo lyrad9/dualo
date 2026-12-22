@@ -6,7 +6,9 @@ import { bridge } from "../../lib/bridge";
 import { onNote, setUnread, type Note } from "../../lib/notes";
 import { useSession } from "../../lib/session";
 import { useTheme } from "../../lib/theme";
-import { Button } from "../../lib/ui";
+import { BackRow } from "../../lib/BackRow";
+import { useTabBarSpace } from "../../lib/TabBar";
+import { Button, Scene } from "../../lib/ui";
 
 function ago(ms: number): string {
   const s = (Date.now() - ms) / 1000;
@@ -23,6 +25,7 @@ export default function NotificationsTab() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const space = useTabBarSpace();
 
   const call = useCallback(
     async (path: string, method = "GET") => {
@@ -32,7 +35,7 @@ export default function NotificationsTab() {
         headers: { "x-dualo-token": pairing.token, "content-type": "application/json" },
         body: method === "POST" ? "{}" : undefined,
       });
-      if (!r.ok) throw new Error(r.status === 401 ? "Cet iPhone n'est plus relié au PC." : `Erreur ${r.status}`);
+      if (!r.ok) throw new Error(r.status === 401 ? "Ce téléphone n'est plus relié au PC." : `Erreur ${r.status}`);
       return r.json();
     },
     [pairing],
@@ -66,31 +69,35 @@ export default function NotificationsTab() {
 
   if (!pairing) {
     return (
-      <SafeAreaView style={[styles.center, { backgroundColor: t.bg }]}>
+      <Scene>
+      <SafeAreaView style={styles.center}>
         <Text style={[styles.h1, { color: t.text, textAlign: "center" }]}>Aucun PC relié</Text>
         <Button title="Scanner le QR code" onPress={() => router.push("/pair")} style={{ marginTop: 24, alignSelf: "stretch" }} />
       </SafeAreaView>
+      </Scene>
     );
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.bg }}>
+    <Scene>
+    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+      <BackRow />
       <FlatList
         data={notes}
         keyExtractor={(n) => String(n.id)}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: space }]}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
         ListHeaderComponent={
           <View style={{ marginBottom: 14 }}>
             <Text style={[styles.h1, { color: t.text }]}>Notifications</Text>
-            <Text style={[styles.p, { color: t.muted }]}>Ce que ton PC t'envoie : fichiers, et les notifications Windows que tu as choisies dans les réglages de Dualo sur le PC.</Text>
+            <Text style={[styles.p, { color: t.muted }]}>Les fichiers reçus du PC, et les notifications Windows choisies dans ses réglages.</Text>
             {error && <Text style={[styles.p, { color: t.bad }]}>{error}</Text>}
           </View>
         }
         ListEmptyComponent={!error ? <Text style={[styles.empty, { color: t.faint }]}>Rien pour l'instant.</Text> : undefined}
         ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
         renderItem={({ item: n }) => (
-          <Pressable style={[styles.card, { backgroundColor: t.card, borderColor: t.line }]}>
+          <Pressable style={[styles.card, { backgroundColor: t.card }]}>
             <View style={styles.row}>
               {n.app ? (
                 <Text style={[styles.app, { color: t.muted, backgroundColor: t.sunken }]}>{n.app}</Text>
@@ -103,19 +110,20 @@ export default function NotificationsTab() {
         )}
       />
     </SafeAreaView>
+    </Scene>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
-  list: { padding: 20, paddingBottom: 60 },
-  h1: { fontSize: 32, fontWeight: "800", letterSpacing: -0.5 },
+  list: { paddingHorizontal: 18, paddingTop: 4 },
+  h1: { fontSize: 34, fontWeight: "800", letterSpacing: -1 },
   p: { fontSize: 15, lineHeight: 21, marginTop: 6 },
   empty: { textAlign: "center", marginTop: 40, fontSize: 15 },
-  card: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 14 },
+  card: { borderRadius: 20, padding: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  app: { fontSize: 12, fontWeight: "600", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
-  time: { fontSize: 12, marginLeft: "auto" },
+  app: { fontSize: 13, fontWeight: "600", borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: "hidden" },
+  time: { fontSize: 13, marginLeft: "auto" },
   title: { fontSize: 15.5, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 19, marginTop: 3 },
 });

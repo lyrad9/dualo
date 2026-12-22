@@ -2,6 +2,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { notify } from "./notify.ts";
+import { IS_WIN } from "./platform.ts";
+import { playAlarm } from "./unix.ts";
 import { broadcast, phoneStatus, sendToPhone } from "./phone.ts";
 import { playerAction, playerState } from "./player.ts";
 
@@ -33,10 +35,13 @@ export async function ringPc(who: string): Promise<void> {
   const script = file
     ? `$p = New-Object System.Media.SoundPlayer '${file}'; $p.PlayLooping(); Start-Sleep -Seconds 20; $p.Stop()`
     : `1..20 | ForEach-Object { [System.Media.SystemSounds]::Exclamation.Play(); Start-Sleep -Seconds 1 }`;
-  player = spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: true, stdio: "ignore" });
+  player = IS_WIN
+    ? spawn("powershell.exe", ["-NoProfile", "-WindowStyle", "Hidden", "-Command", script], { windowsHide: true, stdio: "ignore" })
+    : playAlarm();
+  player.on("error", () => void stopPc());
   player.on("exit", () => void stopPc());
   stopTimer = setTimeout(() => void stopPc(), 21_000);
-  notify({ to: "pc", kind: "device", title: `${who} fait sonner ce PC`, body: "Pour arrêter : Dualo › Commandes › Arrêter la sonnerie, ou depuis l'iPhone." });
+  notify({ to: "pc", kind: "device", title: `${who} fait sonner ce PC`, body: "Pour arrêter : Dualo › Commandes › Arrêter la sonnerie, ou depuis le téléphone." });
 }
 
 export async function stopPc(): Promise<void> {

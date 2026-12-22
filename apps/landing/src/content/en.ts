@@ -4,7 +4,7 @@ export const en: Dict = {
   lang: "en",
   meta: {
     title: "Dualo · Your whole PC from your phone",
-    description: "Control your Windows PC from your phone: live screen, mouse, keyboard, files, webcam. Everything stays on your Wi-Fi.",
+    description: "Control your computer from your phone: live screen, mouse, keyboard, files, webcam. Everything stays on your Wi-Fi.",
   },
   nav: { features: "Features", iphone: "iPhone", faq: "FAQ", download: "Download", github: "GitHub", githubLabel: "See Dualo on GitHub", other: "FR", otherHref: "/", otherLabel: "Français" },
   download: {
@@ -16,14 +16,14 @@ export const en: Dict = {
     reqWebcam: "Webcam: Windows 11",
     get: "Download",
     web: "Web version",
-    webNote: "Web version: your files, nothing to install.",
+    webNote: "Web version: coming soon, for your files, nothing to install.",
     href: "/en/download",
   },
   dl: {
-    meta: { title: "Download Dualo", description: "Dualo for Windows, macOS, Linux and Android, or in your browser with nothing to install." },
+    meta: { title: "Download Dualo", description: "Dualo for Windows. Coming soon to macOS, Linux and Android, and to your browser with nothing to install." },
     eyebrow: "Download",
     title: "Dualo on all your devices.",
-    lead: "Install the app on your computer and your phone. Or open the web version, with nothing to install.",
+    lead: "Install the app on your computer, then open its address on your phone. The other versions are on their way.",
     soon: "Soon",
     back: "Back to home",
     platforms: [
@@ -33,7 +33,7 @@ export const en: Dict = {
       { id: "android", name: "Android", detail: "The phone app, on Google Play.", cta: "Open Google Play" },
     ],
     webTitle: "Nothing to install on the computer?",
-    webLead: "Open Dualo in your browser and swap files with your phone. Everything else needs the app.",
+    webLead: "Soon you'll open Dualo in your browser to swap files with your phone. Everything else needs the app.",
     webCta: "Open the web version",
     compareTitle: "Web version or app?",
     colWeb: "Web version",
@@ -107,7 +107,7 @@ export const en: Dict = {
       points: [
         { b: "Nothing copied ahead.", t: "Files are read on demand, straight from the PC." },
         { b: "Never overwritten.", t: "A duplicate becomes “photo (1).jpg”." },
-        { b: "Windows Recycle Bin.", t: "Anything deleted from the phone can be restored." },
+        { b: "The PC's recycle bin.", t: "Anything deleted from the phone can be restored." },
       ],
     },
     {
@@ -133,7 +133,7 @@ export const en: Dict = {
       lead: "Open the PC's address in the TV's browser, type the code, and the PC screen appears. Or make it a second screen.",
       tabs: [
         { key: "mirror", label: "Mirror", caption: "The PC screen as it is, on a TV, a tablet or another PC." },
-        { key: "second", label: "Second screen", caption: "One more screen for Windows, to drag your windows onto." },
+        { key: "second", label: "Second screen", caption: "One more screen, to drag your windows onto. On Windows." },
         { key: "tv", label: "On the TV", caption: "Everything works with the remote's arrow keys." },
       ],
       points: [
@@ -146,13 +146,13 @@ export const en: Dict = {
       id: "webcam",
       eyebrow: "Webcam",
       title: "Your phone's camera\nbecomes your PC's webcam.",
-      lead: "Your phone becomes Windows' “Dualo” webcam. It shows up in Meet, Teams and Zoom like any other camera.",
+      lead: "On Windows 11, your phone becomes the “Dualo” webcam. It shows up in Meet, Teams and Zoom like any other camera.",
       tabs: [
         { key: "call", label: "On a call", caption: "Pick “Dualo” in the camera list." },
         { key: "phone", label: "On the phone", caption: "See what the PC receives, and switch to the back camera any time." },
       ],
       points: [
-        { b: "A real Windows camera.", t: "Every app sees it, not just the browser." },
+        { b: "A real camera.", t: "Every app sees it, not just the browser." },
         { b: "One confirmation.", t: "It installs in one click from Dualo." },
         { b: "Front or back.", t: "Switch cameras during the call." },
       ],
@@ -185,7 +185,7 @@ export const en: Dict = {
     title: "Made for people who read the details.",
     lead: "What actually happens between your phone and your PC.",
     items: [
-      { k: "H.264 · 30 fps", v: "Encoded by the Intel chip (Quick Sync) when there is one, decoded on the phone.", art: "video", dark: true, wide: true },
+      { k: "H.264 · 30 fps", v: "Encoded by the graphics chip when it can, decoded on the phone.", art: "video", dark: true, wide: true },
       { k: "Local Wi-Fi", v: "No server between your devices.", art: "wifi" },
       { k: "Approved pairing", v: "A 6-digit code, valid 10 minutes, and your OK on the PC.", art: "code" },
       { k: "One key per device", v: "Rename or disconnect each device without touching the others.", art: "devices", wide: true },
@@ -233,13 +233,13 @@ export const en: Dict = {
     lead: "What people ask us most. Another question? Write to us.",
     contact: "Ask a question",
     items: [
-      { q: "Do I need to install anything on the computer?", a: "To swap files, no: the web version is enough, in the browser. To control the computer, use the webcam or run commands, you need the app." },
-      { q: "Does Dualo work on Mac and Linux?", a: "The web version already works everywhere. The Mac and Linux apps are coming soon; the Windows app is available now." },
+      { q: "Do I need to install anything on the computer?", a: "Yes, the Dualo app. A web version is coming soon: it will be enough to swap files, in the browser. To control the computer, use the webcam or run commands, you will still need the app." },
+      { q: "Does Dualo work on Mac and Linux?", a: "Soon. The Mac and Linux apps are on their way, with files, remote control, commands and clipboard. The webcam and the second screen stay on Windows for now." },
       { q: "Do I need the internet?", a: "No. Your phone and PC just need to be on the same Wi-Fi. The internet only matters if you turn on access away from home." },
       { q: "Do my files go through a server?", a: "No. They go straight from the PC to the phone on your network. Only access away from home uses an encrypted tunnel, and only if you open it." },
-      { q: "Which phones work?", a: "Android phones, with the Dualo app from Google Play. On iPhone, Dualo runs in Safari, no app needed." },
+      { q: "Which phones work?", a: "Any phone with a recent browser: Android and iPhone alike, no app needed. The Android app is coming soon to Google Play." },
       { q: "What about iPhone?", a: "Open the PC's address in Safari and type the code. You browse and control the PC just like on Android. Only the iPhone's photo library stays hidden from the PC." },
-      { q: "Why doesn't remote control work on some windows?", a: "Windows protects windows run as administrator, confirmation prompts (dimmed screen) and the lock screen: they ignore remote clicks. The PC must be on and unlocked." },
+      { q: "Why doesn't remote control work on some windows?", a: "The system protects itself. Windows blocks windows run as administrator, confirmation prompts (dimmed screen) and the lock screen: they ignore remote clicks. On a Mac, you first need to allow Dualo in the privacy settings. The PC must be on and unlocked." },
     ],
   },
   footer: {
@@ -256,8 +256,8 @@ export const en: Dict = {
         { label: "Windows", href: "/en/download" },
         { label: "macOS", href: "/en/download", soon: true },
         { label: "Linux", href: "/en/download", soon: true },
-        { label: "Android", href: "https://play.google.com/store/apps/details?id=dev.lyrad.dualo" },
-        { label: "Web version", href: "https://web.dualo.lyrad.dev" },
+        { label: "Android", href: "/en/download", soon: true },
+        { label: "Web version", href: "/en/download", soon: true },
       ] },
       { title: "Resources", links: [
         { label: "FAQ", href: "/en#faq" },
@@ -271,7 +271,7 @@ export const en: Dict = {
   },
   final: { title: "Your PC is waiting.", lead: "Install Dualo on your PC, then on your phone. One QR code, and they're linked." },
   shots: {
-    desktop: "A Windows PC with Dualo open on the Pictures folder",
+    desktop: "A PC with Dualo open on the Pictures folder",
     mac: "A MacBook with Dualo open on the Pictures folder",
     remote: "The phone shows the PC screen in Dualo and works as a trackpad",
     remoteLand: "Dualo's remote control in landscape, with the key bar",

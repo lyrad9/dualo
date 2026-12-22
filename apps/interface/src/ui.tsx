@@ -1,7 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import {
-  Archive, File, FileCode2, FileText, Folder, Image as ImageIcon, Music, Video, type LucideIcon,
-} from "lucide-react";
+import { TypeIcon } from "./TypeIcon";
 import type { Kind } from "./api";
 import { cn } from "@/lib/utils";
 import { Button as UiButton } from "@/components/ui/button";
@@ -41,20 +39,10 @@ export function Logo() {
   );
 }
 
-const KIND_ICON: Record<Kind, [LucideIcon, string]> = {
-  folder: [Folder, "text-brand"],
-  image: [ImageIcon, "text-fuchsia-500"],
-  video: [Video, "text-rose-500"],
-  audio: [Music, "text-amber-500"],
-  document: [FileText, "text-sky-500"],
-  archive: [Archive, "text-orange-500"],
-  code: [FileCode2, "text-emerald-500"],
-  other: [File, "text-faint"],
-};
-
+/** Same icons as the file-type filters; everything under "Autres" gets the box. */
 export function KindIcon({ kind, className = "size-5" }: { kind: Kind; className?: string }) {
-  const [Icon, color] = KIND_ICON[kind];
-  return <Icon className={`${className} ${color}`} strokeWidth={1.75} aria-hidden="true" />;
+  const own = kind === "folder" || kind === "image" || kind === "video" || kind === "audio" || kind === "document";
+  return <TypeIcon name={own ? kind : "other"} className={className} />;
 }
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "soft" | "danger"; icon?: ReactNode };

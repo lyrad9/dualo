@@ -9,7 +9,7 @@ const TEXT: Record<RemoteAccess["state"], string> = {
   starting: "Ouverture du tunnel…",
   on: "Actif : tes appareils appairés joignent ce PC par Internet.",
   error: "Le tunnel ne s'ouvre pas pour l'instant, nouvel essai automatique.",
-  missing: "Le programme du tunnel est absent de cette installation.",
+  missing: "Le programme du tunnel (cloudflared) n'est pas installé : ajoute-le dans Composants, plus haut.",
 };
 
 /** PC settings: access from outside home (encrypted Cloudflare tunnel). */
@@ -35,7 +35,7 @@ export function RemoteAccessSettings() {
         <div className="flex-1">
           <h2 className="font-semibold">Accès hors domicile</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Utilise Dualo depuis l'iPhone en 4G ou sur un autre Wi-Fi, par un tunnel chiffré (Cloudflare, gratuit). Seuls tes appareils appairés y
+            Utilise Dualo depuis le téléphone en 4G ou sur un autre Wi-Fi, par un tunnel chiffré (Cloudflare, gratuit). Seuls tes appareils appairés y
             ont accès, avec leur clé ; les réglages et l'appairage restent réservés à ce PC.
           </p>
         </div>
@@ -60,7 +60,7 @@ export function RemoteAccessSettings() {
             </div>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            L'adresse change à chaque démarrage du PC : l'app iPhone la reçoit toute seule quand elle est connectée, et bascule d'elle-même entre
+            L'adresse change à chaque démarrage du PC : l'app du téléphone la reçoit toute seule quand elle est connectée, et bascule d'elle-même entre
             le Wi-Fi et Internet.
           </p>
         </div>

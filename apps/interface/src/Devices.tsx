@@ -41,10 +41,10 @@ export function Devices() {
   if (error) return <p className="p-8 text-red-500">{error}</p>;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-8 sm:py-12 animate-rise">
+    <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Appareils</h1>
+          <h1 className="display hidden text-4xl md:block">Appareils</h1>
           <p className="mt-1 text-sm text-muted-foreground">Les téléphones et navigateurs qui ont accès à ce PC. Chacun a sa propre clé : tu peux en déconnecter un sans toucher aux autres.</p>
         </div>
         <a href="#/pair">
@@ -57,7 +57,7 @@ export function Devices() {
       ) : list.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-line">
           <Empty icon={<MonitorSmartphone className="size-6" />} title="Aucun appareil appairé">
-            <a className="text-brand" href="#/pair">Connecte ton iPhone</a> pour parcourir ce PC depuis ton téléphone.
+            <a className="text-brand" href="#/pair">Connecte ton téléphone</a> pour parcourir ce PC depuis ton téléphone.
           </Empty>
         </div>
       ) : (
@@ -122,7 +122,7 @@ export function Devices() {
           onChange={(e) => setName(e.target.value)}
           maxLength={40}
           className="h-10 w-full rounded-xl border border-line bg-panel px-3 text-sm outline-none focus:border-brand"
-          placeholder="iPhone de Léa"
+          placeholder="Téléphone de Léa"
         />
       </Dialog>
 

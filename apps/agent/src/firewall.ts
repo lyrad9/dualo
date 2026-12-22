@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
 import { RECEIVER } from "./airplay.ts";
+import { IS_WIN } from "./platform.ts";
 
 /**
  * Windows firewall: the iPhone (and other devices) must be able to reach Dualo (its Node:
@@ -39,6 +40,8 @@ let cache: { at: number; missing: string[] } | null = null;
 
 /** Which of Dualo's rules are missing (an Allow rule for the program, on both Private and Public). */
 export async function firewallMissing(force = false): Promise<string[]> {
+  // macOS asks by itself; Linux desktops rarely block, and each has its own firewall tool.
+  if (!IS_WIN) return [];
   if (!force && cache && Date.now() - cache.at < 60_000) return cache.missing;
   const list = needs();
   // Only the rules of Dualo's programs (reading every rule of the PC takes far too long).
@@ -55,22 +58,28 @@ if (-not (($v -match 'Any') -or ($v -match 'Private' -and $v -match 'Public'))) 
   return missing;
 }
 
-/** Ask Windows (one UAC prompt) to add every missing rule. Resolves when the prompt is done. */
-export function firewallAllow(): Promise<string[]> {
-  const list = needs();
-  const log = join(CACHE_DIR, "firewall.log").replace(/'/g, "''");
+const LOG = join(CACHE_DIR, "firewall.log").replace(/'/g, "''");
+
+/** The PowerShell lines that add the rules (to run as administrator). */
+export function firewallScript(): string {
   // Only this program's rules are replaced (other copies of Dualo keep theirs).
-  const body = list
+  return needs()
     .map((n) => {
       const prog = n.program.replace(/\//g, "\\").replace(/'/g, "''");
       return `Get-NetFirewallApplicationFilter -Program '${prog}' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { $_.DisplayName -eq '${n.name}' } | Remove-NetFirewallRule
 foreach ($proto in 'TCP','UDP') { New-NetFirewallRule -DisplayName '${n.name}' -Group 'Dualo' -Direction Inbound -Program '${prog}' -Action Allow -Profile Private,Public -Protocol $proto -ErrorAction Stop | Out-Null }
-"ajouté : ${n.name} → ${prog}" | Add-Content -LiteralPath '${log}' -Encoding UTF8`;
+"ajouté : ${n.name} → ${prog}" | Add-Content -LiteralPath '${LOG}' -Encoding UTF8`;
     })
     .join("\n");
+}
+
+/** Ask Windows (one UAC prompt) to add every missing rule. Resolves when the prompt is done. */
+export function firewallAllow(): Promise<string[]> {
+  if (!IS_WIN) return Promise.resolve([]);
+  const log = LOG;
   const inner = `try {
 "--- $(Get-Date)" | Add-Content -LiteralPath '${log}' -Encoding UTF8
-${body}
+${firewallScript()}
 } catch { "ERREUR : $($_.Exception.Message)" | Add-Content -LiteralPath '${log}' -Encoding UTF8; exit 1 }`;
   const encoded = Buffer.from(inner, "utf16le").toString("base64");
   // Elevated PowerShell started by a normal one: -EncodedCommand avoids every quoting trap (spaces, accents).

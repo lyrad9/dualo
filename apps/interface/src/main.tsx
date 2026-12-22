@@ -8,8 +8,9 @@ import "./styles.css";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <TooltipProvider delayDuration={400}>
+      <div className="scene" aria-hidden="true" />
       <App />
-      <Toaster position="bottom-center" richColors closeButton />
+      <Toaster position="top-center" richColors closeButton />
     </TooltipProvider>
   </StrictMode>,
 );

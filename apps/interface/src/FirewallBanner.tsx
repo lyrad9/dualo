@@ -18,12 +18,12 @@ export function FirewallBanner() {
 
   if (!missing?.length) return null;
   return (
-    <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 sm:flex-row sm:items-center md:mt-8">
+    <div data-notice className="mb-6 flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 sm:flex-row sm:items-center md:mt-8">
       <ShieldAlert className="size-6 shrink-0 text-amber-600 dark:text-amber-400" />
       <div className="flex-1 text-sm">
         <p className="font-semibold">Autorise Dualo sur le réseau</p>
         <p className="text-muted-foreground">
-          Sans ça, le pare-feu de Windows empêche ton iPhone de joindre ce PC (fichiers, recopie AirPlay). Windows va te demander une
+          Sans ça, le pare-feu de Windows empêche ton téléphone de joindre ce PC (fichiers, recopie AirPlay). Windows va te demander une
           confirmation, une seule fois.
         </p>
       </div>

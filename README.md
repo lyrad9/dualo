@@ -11,8 +11,8 @@ Sans compte, sans serveur : tout passe par ton Wi-Fi.
 
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2e5bff?style=flat-square)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0b1020?style=flat-square&logo=windows&logoColor=white)](https://github.com/lyrad9/dualo/releases/latest)
-[![Android](https://img.shields.io/badge/Android-Google%20Play-0b1020?style=flat-square&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=dev.lyrad.dualo)
-[![Web](https://img.shields.io/badge/Web-sans%20installation-14d9c4?style=flat-square)](https://web.dualo.lyrad.dev)
+![macOS](https://img.shields.io/badge/macOS-bient%C3%B4t-0b1020?style=flat-square&logo=apple&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-bient%C3%B4t-0b1020?style=flat-square&logo=linux&logoColor=white)
 
 [Site](https://dualo.lyrad.dev) · [Télécharger](https://dualo.lyrad.dev/telecharger) · [Guide complet](docs/GUIDE.md) · [Signaler un problème](https://github.com/lyrad9/dualo/issues)
 
@@ -38,7 +38,7 @@ Sans compte, sans serveur : tout passe par ton Wi-Fi.
 
 ## Pourquoi Dualo
 
-Ton téléphone est toujours dans ta main, ton PC est souvent à l'autre bout de la pièce. Dualo les relie sur ton réseau local : tu vois l'écran du PC en direct, tu le pilotes du bout du doigt, tu échanges des fichiers dans les deux sens, et ta caméra de téléphone devient la webcam de Windows.
+Ton téléphone est toujours dans ta main, ton PC est souvent à l'autre bout de la pièce. Dualo les relie sur ton réseau local : tu vois l'écran du PC en direct, tu le pilotes du bout du doigt, tu échanges des fichiers dans les deux sens, et ta caméra de téléphone devient sa webcam.
 
 Pas de compte à créer, pas de serveur au milieu, pas d'abonnement. Les deux appareils se parlent directement.
 
@@ -54,21 +54,21 @@ Pas de compte à créer, pas de serveur au milieu, pas d'abonnement. Les deux ap
     <td width="50%" valign="top">
       <img src="docs/readme/files.png" alt="Parcourir les dossiers du PC depuis le téléphone" />
       <h3>Fichiers</h3>
-      Parcours les dossiers que tu as choisi de partager, lis les vidéos (MKV et AVI convertis à la volée), ouvre les photos, envoie et récupère dans les deux sens. Rien n'est écrasé, et ce que tu supprimes part à la Corbeille.
+      Parcours les dossiers que tu as choisi de partager, lis les vidéos (MKV et AVI convertis à la volée), ouvre les photos, envoie et récupère dans les deux sens. Rien n'est écrasé, et ce que tu supprimes part à la corbeille du PC.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/readme/webcam.png" alt="La caméra du téléphone utilisée comme webcam en visio" />
       <h3>Webcam</h3>
-      La caméra du téléphone devient une vraie caméra Windows, visible par Meet, Teams, Zoom et toutes les autres apps. Avant ou arrière, tu changes pendant l'appel.
+      Sur Windows 11, la caméra du téléphone devient une vraie caméra, visible par Meet, Teams, Zoom et toutes les autres apps. Avant ou arrière, tu changes pendant l'appel.
     </td>
     <td width="50%" valign="top">
       <h3>Et aussi</h3>
       <ul>
         <li><b>Contrôle à distance</b> : verrouiller, veille, redémarrer, éteindre, en un toucher.</li>
         <li><b>Télécommande</b> : musique, vidéos et volume du PC.</li>
-        <li><b>L'écran ailleurs</b> : recopie ou second écran sur une TV, une tablette, un autre PC.</li>
+        <li><b>L'écran ailleurs</b> : recopie sur une TV, une tablette, un autre PC, ou second écran (Windows).</li>
         <li><b>Presse-papiers partagé</b>, texte comme images.</li>
         <li><b>Ouvrir un lien</b> du téléphone sur le PC, <b>dicter</b> au clavier du PC.</li>
         <li><b>Batterie</b> du téléphone affichée sur le PC, <b>faire sonner</b> l'un ou l'autre.</li>
@@ -83,16 +83,16 @@ Pas de compte à créer, pas de serveur au milieu, pas d'abonnement. Les deux ap
 | Appareil | Comment | État |
 | :-- | :-- | :-- |
 | **Windows** 10 et 11 (64 bits) | [Dernière version](https://github.com/lyrad9/dualo/releases/latest) | Disponible |
-| **Android** | [Google Play](https://play.google.com/store/apps/details?id=dev.lyrad.dualo) | Disponible |
-| **Navigateur** (tout ordinateur) | [web.dualo.lyrad.dev](https://web.dualo.lyrad.dev), sans rien installer | Fichiers seulement |
-| **iPhone** | Dans Safari, sans app : ouvre l'adresse du PC et tape le code | Disponible |
-| **macOS** | | Bientôt |
-| **Linux** | | Bientôt |
+| **iPhone et Android** | Dans le navigateur, sans app : ouvre l'adresse du PC et tape le code | Disponible |
+| **macOS** 13.5 et plus (puce Apple ou Intel) | À compiler depuis les sources | En préparation |
+| **Linux** (deb, rpm, AppImage) | À compiler depuis les sources | En préparation |
+| **App Android** | Google Play | Bientôt |
+| **Version web** (fichiers seulement) | Sans rien installer | Bientôt |
 
 > [!NOTE]
-> La version web suffit pour échanger des fichiers. Pour piloter le PC, utiliser la webcam ou les commandes, il faut l'app.
+> Sur macOS et Linux, la webcam, le second écran, l'écran de l'iPhone (AirPlay) et les notifications du système n'existent pas encore. Sous Linux, le pilotage demande une session X11 (pas Wayland). Sur Mac, il faut autoriser Dualo dans Réglages Système › Confidentialité et sécurité.
 
-La webcam demande Windows 11. Les vidéos, les aperçus et le pilotage utilisent [ffmpeg](https://ffmpeg.org).
+La webcam demande Windows 11. Les vidéos, les aperçus et le pilotage utilisent [ffmpeg](https://ffmpeg.org), livré avec l'app. Sous Windows, au premier lancement, Dualo te montre ses composants et à quoi ils servent : ceux que ton PC a déjà sont détectés, et tu décoches ceux dont tu n'as pas besoin.
 
 ## Comment ça marche
 
@@ -101,10 +101,10 @@ flowchart LR
     P["Téléphone<br/>app Dualo ou Safari"] -- "Wi-Fi local<br/>HTTP + WebSocket" --> A["Agent Dualo<br/>sur le PC"]
     A -- "écran en H.264" --> P
     A --- F[("Dossiers partagés")]
-    A --- W["Caméra virtuelle<br/>Windows"]
+    A --- W["Souris, clavier,<br/>caméra virtuelle (Windows)"]
 ```
 
-1. **L'agent** tourne sur le PC, lancé par l'app Windows (Tauri). Il sert l'interface et fait le travail : lire les dossiers, encoder l'écran, simuler la souris et le clavier, exposer la caméra virtuelle.
+1. **L'agent** tourne sur le PC, lancé par l'app (Tauri). Il sert l'interface et fait le travail : lire les dossiers, encoder l'écran, simuler la souris et le clavier, exposer la caméra virtuelle. Le travail propre à chaque système est fait par des scripts PowerShell sous Windows, et par un petit programme Rust (`apps/helper`) sous macOS et Linux.
 2. **Le téléphone** s'y connecte sur le Wi-Fi, avec l'app Dualo ou simplement dans le navigateur.
 3. **L'appairage** se fait une seule fois : un QR code ou un code à 6 chiffres, valable 10 minutes, puis ton accord sur le PC. Chaque appareil reçoit sa propre clé, que tu peux retirer à tout moment.
 
@@ -116,7 +116,7 @@ flowchart LR
 
 ## Compiler depuis les sources
 
-Il te faut [Node.js](https://nodejs.org) 24 ou plus récent. Pour l'app Windows, ajoute [Rust](https://www.rust-lang.org/tools/install) et les Build Tools C++ de Microsoft.
+Il te faut [Node.js](https://nodejs.org) 24 ou plus récent. Pour l'app de bureau, ajoute [Rust](https://www.rust-lang.org/tools/install), et les [outils demandés par Tauri](https://tauri.app/start/prerequisites/) sur ton système.
 
 ```powershell
 git clone https://github.com/lyrad9/dualo.git
@@ -129,7 +129,7 @@ npm install
 | `npm start` | Lance l'agent : interface sur `http://localhost:4747` |
 | `npm run dev:interface` | Interface web en développement |
 | `npm run build` | Compile l'interface web |
-| `npm run desktop:build` | Construit l'app Windows et son installeur |
+| `npm run desktop:build` | Construit l'app et son installeur pour le système où tu es (après `npm install` dans `apps/desktop`) |
 | `npm run mobile:start` | Lance l'app mobile (Expo) |
 | `npm run typecheck` | Vérifie les types de l'agent et de l'interface |
 
@@ -143,7 +143,8 @@ Le [guide complet](docs/GUIDE.md) détaille l'installation, l'appairage, chaque 
 apps/
 ├── agent/       le cœur, qui tourne sur le PC (Node.js)
 ├── interface/   l'interface web, servie par l'agent (Vite + React)
-├── desktop/     l'app Windows qui embarque l'agent (Tauri)
+├── desktop/     l'app Windows, macOS et Linux qui embarque l'agent (Tauri)
+├── helper/      souris, clavier, presse-papiers sous macOS et Linux (Rust)
 ├── mobile/      l'app du téléphone (Expo)
 └── landing/     le site dualo.lyrad.dev (Next.js)
 docs/            guide d'utilisation et notes
@@ -153,7 +154,7 @@ docs/            guide d'utilisation et notes
 
 Les contributions sont les bienvenues.
 
-- **Un bug, une idée** : ouvre une [issue](https://github.com/lyrad9/dualo/issues), avec ta version de Windows et de téléphone, et ce que tu as fait juste avant.
+- **Un bug, une idée** : ouvre une [issue](https://github.com/lyrad9/dualo/issues), avec ton système, sa version, ton téléphone, et ce que tu as fait juste avant.
 - **Du code** : crée une branche, garde les changements ciblés, lance `npm run typecheck`, puis ouvre une pull request qui explique le pourquoi.
 
 ## Licence

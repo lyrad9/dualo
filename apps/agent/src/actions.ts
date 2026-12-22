@@ -5,10 +5,12 @@ import { dirname, join } from "node:path";
 import type { Root } from "./config.ts";
 import { safePath } from "./files.ts";
 import { HttpError } from "./http.ts";
+import { IS_WIN } from "./platform.ts";
+import { trash } from "./unix.ts";
 import { cleanName } from "./upload.ts";
 
 /**
- * File actions on the PC's shared folders: rename, and delete through the Windows Recycle Bin
+ * File actions on the PC's shared folders: rename, and delete through the system's trash
  * (nothing is ever deleted for good).
  */
 
@@ -40,6 +42,12 @@ export async function recycle(root: Root, rels: string[]): Promise<{ done: numbe
     if (abs === root.path) throw new HttpError(400, "Impossible de supprimer le dossier partagé lui-même");
     const s = await stat(abs).catch(() => null);
     if (s) targets.push({ abs, dir: s.isDirectory() });
+  }
+  if (!IS_WIN) {
+    const failed = await trash(targets.map((t) => t.abs)).catch(() => {
+      throw new HttpError(500, "La corbeille a refusé la suppression");
+    });
+    return { done: targets.length - failed.length, failed };
   }
   // Paths go through an environment variable: no quoting problem with spaces or accents.
   const script = [

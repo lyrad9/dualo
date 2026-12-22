@@ -26,20 +26,23 @@ export function usePhoneStatus(enabled: boolean): PhoneStatus {
   return s;
 }
 
+/** iOS and Android do not say, or allow, the same things. */
+const isApple = (s: PhoneStatus) => /iphone|ipad/i.test(`${s.model ?? ""} ${s.name ?? ""}`);
+
 function Disconnected() {
   return (
-    <Empty icon={<Smartphone className="size-6" />} title="iPhone non connecté">
-      <p>Ouvre l'app Dualo sur ton iPhone, sur le même Wi-Fi que ce PC. Le PC voit ta galerie tant que l'app reste ouverte à l'écran.</p>
-      <a href="#/pair" className="mt-4 inline-block text-brand">Connecter un iPhone</a>
+    <Empty icon={<Smartphone className="size-6" />} title="Téléphone non connecté">
+      <p>Ouvre l'app Dualo sur ton téléphone, sur le même Wi-Fi que ce PC. Le PC voit ta galerie tant que l'app reste ouverte à l'écran.</p>
+      <a href="#/pair" className="mt-4 inline-block text-brand">Connecter un téléphone</a>
     </Empty>
   );
 }
 
 function Header({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 border-b border-line bg-canvas/85 backdrop-blur-xl">
+    <div>
       <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
-        <p className="hidden flex-1 truncate text-sm font-semibold md:block">{title}</p>
+        <p className="display hidden flex-1 truncate py-1 text-3xl md:block">{title}</p>
         <div className="flex flex-1 items-center justify-end gap-1 md:flex-none">{children}</div>
       </div>
     </div>
@@ -52,7 +55,7 @@ function SendToPhone() {
   return (
     <>
       <Button variant="primary" icon={<CloudUpload className="size-4" />} onClick={() => input.current?.click()}>
-        <span className="hidden sm:inline">Envoyer vers l'iPhone</span>
+        <span className="hidden sm:inline">Envoyer au téléphone</span>
       </Button>
       <input
         ref={input}
@@ -182,7 +185,8 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
   return (
     <div className="flex min-h-full flex-col">
       {selected.size > 0 && (
-        <div className="sticky top-0 z-30 flex h-[57px] items-center gap-2 border-b border-line bg-selected px-4 sm:px-6 animate-rise">
+        <div className="sticky top-2 z-30 h-0">
+        <div className="mx-3 flex h-14 items-center gap-2 rounded-2xl bg-raised px-3 shadow-lg ring-1 ring-line sm:mx-5 animate-rise">
           <IconButton label="Annuler la sélection" onClick={() => setSelected(new Set())}>
             <X className="size-4.5" />
           </IconButton>
@@ -192,22 +196,23 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
           <IconButton label="Télécharger les originaux" onClick={() => downloadAll([...selected].map((src) => phoneUrl.raw(src, true)))}>
             <Download className="size-4.5" />
           </IconButton>
-          <IconButton label="Supprimer de l'iPhone" className="hover:text-red-500" onClick={() => setDeleting(true)}>
+          <IconButton label="Supprimer du téléphone" className="hover:text-red-500" onClick={() => setDeleting(true)}>
             <Trash2 className="size-4.5" />
           </IconButton>
         </div>
+        </div>
       )}
-      <Header title={`Galerie de ${status.name ?? "l'iPhone"}`}>
+      <Header title={"Photos"}>
         <Segmented
           label="Type"
           value={type}
           onChange={setType}
           className="mr-auto md:mr-2"
           options={[
-            { value: "all", label: "Tout" },
-            { value: "photo", label: "Photos" },
-            { value: "video", label: "Vidéos" },
-            { value: "screenshot", label: "Captures" },
+            { value: "all", label: "Tout", icon: "all" },
+            { value: "photo", label: "Photos", icon: "image" },
+            { value: "video", label: "Vidéos", icon: "video" },
+            { value: "screenshot", label: "Captures", icon: "screenshot" },
           ]}
         />
         <SortMenu value={sort} onChange={setSort} keys={["date"]} />
@@ -257,7 +262,7 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
 
       <ConfirmDialog
         open={deleting}
-        title={`Supprimer ${selected.size} élément${selected.size > 1 ? "s" : ""} de l'iPhone ?`}
+        title={`Supprimer ${selected.size} élément${selected.size > 1 ? "s" : ""} du téléphone ?`}
         confirm="Supprimer"
         onClose={() => setDeleting(false)}
         onConfirm={async () => {
@@ -269,9 +274,13 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
         }}
       >
         <p>
-          <span className="font-semibold text-fg">Regarde ton iPhone :</span> iOS te demande de confirmer la suppression.
+          <span className="font-semibold text-fg">Regarde ton téléphone :</span> il te demande de confirmer la suppression.
         </p>
-        <p>Les photos vont dans « Supprimés récemment » sur l'iPhone, récupérables pendant 30 jours.</p>
+        <p>
+          {isApple(status)
+            ? "Les photos vont dans « Supprimés récemment », récupérables pendant 30 jours."
+            : "Selon le téléphone, les photos peuvent être supprimées pour de bon."}
+        </p>
       </ConfirmDialog>
     </div>
   );
@@ -365,7 +374,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
 
   return (
     <div className="flex min-h-full flex-col">
-      <Header title={["Documents de l'iPhone", ...crumbs].join("  ›  ")}>
+      <Header title={["Documents", ...crumbs].join("  ›  ")}>
         <SendToPhone />
         <IconButton label="Nouveau dossier" onClick={() => setCreating(true)}>
           <FolderPlus className="size-4.5" />
@@ -377,12 +386,12 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
       <div className="flex-1 px-4 py-4 sm:px-6">
         {!path && (
           <p className="mb-4 rounded-xl bg-sunken px-3.5 py-2.5 text-xs text-muted-foreground">
-            Les documents de Dualo sur l'iPhone : ce que ce PC lui a envoyé, et ce que tu as ajouté depuis l'app Fichiers ou iCloud Drive
-            (app Dualo › Partager › Importer des fichiers). iOS ne laisse aucune app parcourir tout l'iPhone ni iCloud Drive en entier.
+            Les documents de Dualo sur le téléphone : ce que ce PC lui a envoyé, et ce que tu as ajouté toi-même
+            (app Dualo › Partager › Importer des fichiers). Le reste du téléphone n'est pas visible d'ici.
           </p>
         )}
         <div className="mb-4 flex items-center gap-2">
-          <div className="min-w-0 flex-1 overflow-x-auto scrollbar-thin">
+          <div className="-mx-1 -my-1 min-w-0 flex-1 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
             {all && all.length > 0 && (
               <Segmented
                 label="Type de fichier"
@@ -405,7 +414,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
           <Empty icon={<FolderOpen className="size-6" />} title="Aucun fichier de ce type" />
         ) : entries.length === 0 ? (
           <Empty icon={<FolderOpen className="size-6" />} title="Aucun fichier">
-            <p>Envoie des fichiers depuis ce PC, ou importe-les sur l'iPhone depuis Fichiers ou iCloud Drive (app Dualo › Partager › Importer des fichiers).</p>
+            <p>Envoie des fichiers depuis ce PC, ou importe-les sur le téléphone (app Dualo › Partager › Importer des fichiers).</p>
           </Empty>
         ) : (
           <ul className="divide-y divide-line rounded-2xl border border-line bg-panel [&>li:first-child>div>a]:rounded-t-2xl [&>li:last-child>div>a]:rounded-b-2xl [&>li:first-child>div>button]:rounded-t-2xl [&>li:last-child>div>button]:rounded-b-2xl">
@@ -456,7 +465,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
       />
       <ConfirmDialog
         open={!!deleting}
-        title="Supprimer de l'iPhone ?"
+        title="Supprimer du téléphone ?"
         confirm="Supprimer définitivement"
         onClose={() => setDeleting(null)}
         onConfirm={async () => {
@@ -465,7 +474,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
           load();
         }}
       >
-        <p>« {deleting?.name} » sera supprimé définitivement de l'app Dualo sur l'iPhone : les fichiers d'app n'ont pas de corbeille.</p>
+        <p>« {deleting?.name} » sera supprimé définitivement de l'app Dualo sur le téléphone : les fichiers d'app n'ont pas de corbeille.</p>
       </ConfirmDialog>
       <NewPhoneFolder
         open={creating}
@@ -490,7 +499,7 @@ function NewPhoneFolder({ open, onClose, onCreate }: { open: boolean; onClose: (
     }
   }, [open]);
   return (
-    <Dialog open={open} onClose={onClose} title="Nouveau dossier sur l'iPhone">
+    <Dialog open={open} onClose={onClose} title="Nouveau dossier sur le téléphone">
       <form
         className="space-y-3 pt-1"
         onSubmit={async (e) => {

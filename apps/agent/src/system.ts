@@ -1,17 +1,18 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { homedir, userInfo } from "node:os";
+import { join } from "node:path";
 import { CONFIG_DIR } from "./config.ts";
+import { AGENT_DIR, IS_MAC, IS_WIN } from "./platform.ts";
+import * as unix from "./unix.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
-export const AGENT_DIR = resolve(here, "..");
+export { AGENT_DIR };
 const MAIN = join(AGENT_DIR, "src", "main.ts");
-/** Set by the Windows app (Tauri): start the app itself with Windows, not the bare agent. */
+/** Set by the desktop app (Tauri): start the app itself with the session, not the bare agent. */
 const APP_EXE = process.env.DUALO_APP_EXE;
 
 export function openInBrowser(url: string): void {
+  if (!IS_WIN) return unix.open(url);
   spawn("cmd", ["/c", "start", "", url], { windowsHide: true, detached: true, stdio: "ignore" }).unref();
 }
 
@@ -34,10 +35,12 @@ function reg(args: string[]): boolean {
 }
 
 export function autostartEnabled(): boolean {
+  if (!IS_WIN) return unix.autostartEnabled();
   return reg(["query", RUN_KEY, "/v", "Dualo"]) || existsSync(legacyStartupFile);
 }
 
 export function setAutostart(on: boolean): void {
+  if (!IS_WIN) return unix.setAutostart(on ? (APP_EXE ? [APP_EXE, "--hidden"] : [process.execPath, MAIN, "--autostart"]) : null);
   if (existsSync(legacyStartupFile)) unlinkSync(legacyStartupFile);
   if (!on) {
     reg(["delete", RUN_KEY, "/v", "Dualo", "/f"]);
@@ -64,6 +67,15 @@ export type Dir = { name: string; path: string };
 
 export function listDrives(): Dir[] {
   const out: Dir[] = [];
+  if (!IS_WIN) {
+    out.push({ name: "Dossier personnel", path: homedir() }, { name: "/", path: "/" });
+    // Disks and USB sticks.
+    const user = userInfo().username;
+    for (const dir of IS_MAC ? ["/Volumes"] : [`/media/${user}`, `/run/media/${user}`, "/mnt"]) {
+      if (existsSync(dir)) out.push(...listSubdirs(dir));
+    }
+    return out;
+  }
   for (let c = 67; c <= 90; c++) {
     const p = `${String.fromCharCode(c)}:\\`;
     if (existsSync(p)) out.push({ name: p, path: p });
@@ -94,7 +106,7 @@ let tray: ChildProcess | null = null;
 export function startTray(port: number, firstRun: boolean): void {
   const script = join(AGENT_DIR, "tray", "tray.ps1");
   const icon = join(AGENT_DIR, "tray", "dualo.ico");
-  if (!existsSync(script) || !existsSync(icon)) return;
+  if (!IS_WIN || !existsSync(script) || !existsSync(icon)) return;
   tray = spawn(
     "powershell.exe",
     [

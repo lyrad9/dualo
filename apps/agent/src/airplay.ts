@@ -3,12 +3,12 @@ import { createSocket } from "node:dgram";
 import { createWriteStream, existsSync, mkdirSync, type WriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { isAuthorized } from "./auth.ts";
-import { CACHE_DIR } from "./config.ts";
+import { CACHE_DIR, FOLDERS } from "./config.ts";
+import { COMPONENTS_DIR, FFMPEG, features, onPath } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 import { notify } from "./notify.ts";
 
@@ -25,17 +25,25 @@ const RTP_PORT = 5600;
  * separate program. DUALO_UXPLAY points elsewhere if needed. Its folder (with GStreamer) goes on PATH.
  */
 /**
- * Where UxPlay is: shipped with the installed app (<app>\\uxplay), next to the sources while
+ * Where UxPlay is: installed by the user's choice (components.ts), shipped with the installed app (<app>\\uxplay), next to the sources while
  * developing (desktop\\src-tauri\\uxplay), or an MSYS2 build. DUALO_UXPLAY overrides.
  */
 const UXPLAY_PLACES = [
   process.env.DUALO_UXPLAY,
+  join(COMPONENTS_DIR, "uxplay", "bin", "uxplay.exe"),
   join(AGENT_DIR, "..", "uxplay", "bin", "uxplay.exe"),
   join(AGENT_DIR, "..", "desktop", "src-tauri", "uxplay", "bin", "uxplay.exe"),
   "D:\\msys64\\ucrt64\\bin\\uxplay.exe",
   "C:\\msys64\\ucrt64\\bin\\uxplay.exe",
 ].filter((x): x is string => !!x);
-export const RECEIVER = UXPLAY_PLACES.find((p) => existsSync(p)) ?? UXPLAY_PLACES[1];
+const findReceiver = () => UXPLAY_PLACES.find((p) => existsSync(p)) ?? onPath("uxplay") ?? UXPLAY_PLACES[0];
+export let RECEIVER = findReceiver();
+/** Look again, after UxPlay was installed or removed; it may start at once. */
+export function refreshReceiver(): void {
+  RECEIVER = findReceiver();
+  stopping = false;
+  lastStart = 0;
+}
 
 /** GStreamer settings so a shipped UxPlay only uses its own plugins (none needed on the PC). */
 function receiverEnv(): NodeJS.ProcessEnv {
@@ -75,7 +83,7 @@ let height = 0;
 
 export function airplayStatus() {
   return {
-    installed: existsSync(RECEIVER),
+    installed: features.airplay && existsSync(RECEIVER),
     running: receiverRunning,
     streaming: Date.now() - lastPacket < 3000,
     width,
@@ -95,7 +103,7 @@ let lastStart = 0;
 
 /** Start UxPlay (hidden) if it is installed and not running; restart it if it stops. */
 export function ensureReceiver(): void {
-  if (receiver || stopping || !existsSync(RECEIVER)) return;
+  if (receiver || stopping || !features.airplay || !existsSync(RECEIVER)) return;
   // Don't hammer it if it keeps exiting (firewall, port taken…): at most once every 20 s.
   if (Date.now() - lastStart < 20_000) return;
   lastStart = Date.now();
@@ -128,6 +136,13 @@ export function ensureReceiver(): void {
 export function stopReceiver(): void {
   stopping = true;
   receiver?.kill();
+}
+
+/** Stop it and wait until its files are free (refreshReceiver allows it to start again). */
+export async function pauseReceiver(): Promise<void> {
+  const p = receiver;
+  stopReceiver();
+  if (p) await Promise.race([new Promise((r) => p.once("exit", r)), new Promise((r) => setTimeout(r, 3000))]);
 }
 
 // ---------- RTP (RFC 6184) → H.264 access units ----------
@@ -300,12 +315,12 @@ export async function stopRecording(): Promise<string | null> {
   const rate = Math.min(60, Math.max(1, recFrames / Math.max(0.5, (Date.now() - recStart) / 1000)));
   await new Promise<void>((r) => recording!.end(() => r()));
   recording = null;
-  const outDir = join(homedir(), "Videos", "Dualo");
+  const outDir = join(FOLDERS.videos, "Dualo");
   mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
   const out = join(outDir, `iPhone ${stamp}.mp4`);
   await new Promise<void>((done) => {
-    const p = spawn(process.env.DUALO_FFMPEG || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-r", rate.toFixed(3), "-i", raw, "-c", "copy", out], { windowsHide: true });
+    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-r", rate.toFixed(3), "-i", raw, "-c", "copy", out], { windowsHide: true });
     p.on("exit", () => done());
     p.on("error", () => done());
   });

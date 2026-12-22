@@ -1,0 +1,31 @@
+[package]
+name = "dualo-helper"
+version = "0.1.0"
+description = "Souris, clavier, écrans et presse-papiers de Dualo sur macOS et Linux"
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/lyrad9/dualo"
+
+[dependencies]
+base64 = "0.22"
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+arboard = { version = "3.6", features = ["wayland-data-control"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
+x11rb = { version = "0.13", features = ["randr", "shape", "xfixes", "xtest"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+arboard = "3.6"
+core-graphics = { version = "0.25", features = ["highsierra"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSEvent", "NSPasteboard", "objc2-core-graphics"] }
+objc2-core-graphics = { version = "0.3", features = ["CGEvent", "CGEventTypes"] }
+objc2-foundation = { version = "0.3", features = ["NSError", "NSFileManager", "NSString", "NSURL"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
