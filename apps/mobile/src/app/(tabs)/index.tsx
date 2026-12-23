@@ -147,6 +147,10 @@ export default function MyPc() {
                 const m = JSON.parse(e.nativeEvent.data);
                 if (m.type === "route") setWebPage(String(m.name));
                 if (m.type === "open" && m.screen === "notifications") router.navigate("/notifications");
+                if (m.type === "open" && m.screen === "webcam") {
+                  router.push("/webcam");
+                  web.current?.injectJavaScript("history.back(); true;"); // coming back shows the page before
+                }
                 if (m.type === "remote") setImmersive({ remote: !!m.active, fullscreen: !!m.active && !!m.immersive });
               } catch {
                 /* not ours */

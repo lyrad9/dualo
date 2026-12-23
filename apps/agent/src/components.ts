@@ -3,6 +3,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, ren
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createZstdDecompress } from "node:zlib";
+import { refreshAndroid, shutAndroid } from "./android.ts";
 import { ensureReceiver, pauseReceiver, RECEIVER, refreshReceiver } from "./airplay.ts";
 import { CACHE_DIR, loadConfig, saveConfig } from "./config.ts";
 import { firewallMissing, firewallScript } from "./firewall.ts";
@@ -15,22 +16,22 @@ import { startWebcam, stopWebcam, webcamInstallScript, webcamRemoveScript, webca
 
 /**
  * "Prépare ton PC" (Windows): the parts of Dualo the user chooses.
- * - ffmpeg, cloudflared and UxPlay are shipped compressed (<app>/packages/*.tar.zst) and unpacked
+ * - ffmpeg, cloudflared, UxPlay and scrcpy are shipped compressed (<app>/packages/*.tar.zst) and unpacked
  *   in <app>\components when chosen, unless the PC already has them.
  * - The firewall rules, the webcam and the virtual screen need an administrator: everything that
  *   was ticked is done by one elevated PowerShell, so Windows asks once.
  */
 
-export type ComponentId = "firewall" | "ffmpeg" | "webcam" | "screen" | "uxplay" | "cloudflared";
+export type ComponentId = "firewall" | "ffmpeg" | "webcam" | "screen" | "uxplay" | "scrcpy" | "cloudflared";
 /** installed: by Dualo; present: found on the PC, Dualo uses it; absent; unavailable: impossible here. */
 export type Component = { id: ComponentId; state: "installed" | "present" | "absent" | "unavailable"; detail: string; size: number; admin: boolean; removable: boolean };
 
 type Archive = { sha256: string; size: number };
 const SHIPPED = join(AGENT_DIR, "..", "packages");
-const ARCHIVED = ["ffmpeg", "uxplay", "cloudflared"] as const;
+const ARCHIVED = ["ffmpeg", "uxplay", "scrcpy", "cloudflared"] as const;
 type ArchiveId = (typeof ARCHIVED)[number];
 const isArchive = (id: string): id is ArchiveId => (ARCHIVED as readonly string[]).includes(id);
-const IDS: ComponentId[] = ["firewall", "ffmpeg", "webcam", "screen", "uxplay", "cloudflared"];
+const IDS: ComponentId[] = ["firewall", "ffmpeg", "webcam", "screen", "uxplay", "scrcpy", "cloudflared"];
 
 let manifest: Partial<Record<ArchiveId, Archive>> = {};
 try {
@@ -104,14 +105,14 @@ function unpackedVersion(id: ArchiveId): string {
 export async function listComponents(): Promise<Component[]> {
   if (!IS_WIN) return [];
   const mine = new Set(loadConfig().setup?.components ?? []);
-  const finders: Record<ArchiveId, () => Found | Promise<Found>> = { ffmpeg: findFfmpeg, uxplay: findUxplay, cloudflared: findCloudflared };
+  const finders: Record<ArchiveId, () => Found | Promise<Found>> = { ffmpeg: findFfmpeg, uxplay: findUxplay, scrcpy: () => NONE, cloudflared: findCloudflared };
   const archive = async (id: ArchiveId): Promise<Component> => {
     const base = { id, size: manifest[id]?.size ?? 0, admin: false };
     if (unpackedVersion(id)) return { ...base, state: "installed", detail: "", removable: true };
     const f = await finders[id]();
     return { ...base, state: f.ok ? "present" : manifest[id] ? "absent" : "unavailable", detail: f.detail || (manifest[id] ? "" : "Absent de cette copie de Dualo."), removable: false };
   };
-  const [ffmpeg, uxplay, cloudflared, missing, vdd] = await Promise.all([archive("ffmpeg"), archive("uxplay"), archive("cloudflared"), firewallMissing(true), findVirtualScreen()]);
+  const [ffmpeg, uxplay, scrcpy, cloudflared, missing, vdd] = await Promise.all([archive("ffmpeg"), archive("uxplay"), archive("scrcpy"), archive("cloudflared"), firewallMissing(true), findVirtualScreen()]);
   const cam = webcamStatus();
   return [
     { id: "firewall", state: missing.length ? "absent" : "installed", detail: "", size: 0, admin: true, removable: false },
@@ -120,6 +121,7 @@ export async function listComponents(): Promise<Component[]> {
     // Another program may rely on this well-known driver: only remove the one we installed.
     { id: "screen", state: vdd.ok ? (mine.has("screen") ? "installed" : "present") : "absent", detail: mine.has("screen") ? "" : vdd.detail, size: 0, admin: true, removable: vdd.ok && mine.has("screen") },
     uxplay,
+    scrcpy,
     cloudflared,
   ];
 }
@@ -143,6 +145,7 @@ async function insist(what: () => void): Promise<void> {
 async function release(id: ArchiveId): Promise<void> {
   if (id === "ffmpeg") stopAllTranscodes();
   if (id === "uxplay") await pauseReceiver();
+  if (id === "scrcpy") await shutAndroid();
   if (id === "cloudflared") restartTunnel(false);
 }
 
@@ -150,6 +153,7 @@ async function release(id: ArchiveId): Promise<void> {
 function reload(): void {
   refreshPrograms();
   refreshReceiver();
+  refreshAndroid();
   forgetFfmpeg();
   forgetEncoder();
   ensureReceiver();
@@ -287,7 +291,7 @@ export function installComponents(ids: unknown): void {
   start(async (j) => {
     remember(() => {});
     if (!list.length) return;
-    const wasOpen = list.includes("uxplay") && !list.includes("firewall") && !(await firewallMissing(true)).length;
+    const wasOpen = (list.includes("uxplay") || list.includes("scrcpy")) && !list.includes("firewall") && !(await firewallMissing(true)).length;
     j.doing = list.filter(isArchive);
     await Promise.all(
       list.filter(isArchive).map(async (id) => {
@@ -305,7 +309,7 @@ export function installComponents(ids: unknown): void {
     if (list.some(isArchive)) reload();
 
     const steps: [ComponentId, string][] = [];
-    // The AirPlay receiver was just added to a PC whose rules were complete: it needs its own rule.
+    // A receiver was just added to a PC whose rules were complete: it needs its own rule.
     if (list.includes("firewall") || wasOpen) steps.push(["firewall", firewallScript()]);
     if (list.includes("webcam") && features.webcam) steps.push(["webcam", webcamInstallScript()]);
     if (list.includes("screen")) steps.push(["screen", screenScript()]);

@@ -134,8 +134,9 @@ Limites : les fenêtres lancées en administrateur et les confirmations Windows 
 
 ## Webcam : la caméra du téléphone pour le PC
 
-- **Téléphone** : app Dualo › Partager › **Utiliser comme webcam** (ou la tuile Webcam de l'accueil). La page s'ouvre dans le navigateur (Chrome sur Android, Safari sur iPhone), déjà connectée, par l'adresse https de l'accès hors domicile : les navigateurs ne donnent la caméra qu'aux pages https. Caméra avant ou arrière, « Envoyer au PC » : images JPEG (20 i/s) par `/ws/camera?role=send`.
-- **PC** : Dualo › **Caméra** affiche l'image en direct (`/ws/camera?role=view`, `apps/agent/src/camera.ts`).
+- **Téléphone** : app Dualo › Partager › **Utiliser comme webcam**, puis « Filmer ». La vidéo va directement au PC par le Wi-Fi (WebRTC, H.264), sans passer par Internet. Elle s'adapte au réseau et se reconnecte seule après une coupure ou un appel.
+  - La page qui filme est un seul petit fichier, `apps/interface/public/cam.html`. L'app l'affiche elle-même (`apps/mobile/src/app/webcam.tsx`) comme une page https, sans quoi le système refuse la caméra. Sans l'app, un navigateur peut l'ouvrir par l'adresse https de l'accès hors domicile ; la vidéo reste sur le Wi-Fi.
+- **PC** : `apps/agent/src/rtc.ts` répond à l'offre du téléphone (`POST /api/camera/offer`), remet les paquets en ordre et fait décoder la vidéo par ffmpeg. Dualo › **Webcam** affiche l'image en direct (`/ws/camera?role=view`, `apps/agent/src/camera.ts`).
 - **Webcam « Dualo » pour Meet, Teams, Zoom** : caméra virtuelle Windows 11 (`MFCreateVirtualCamera`), adaptée de [VCamSample](https://github.com/smourier/VCamSample) (MIT, licence dans `apps/agent/tray/webcam/LICENSE-VCamSample.txt`). Code source modifié dans `webcam/VCamSample` (identifiant `{2374cf84-999f-4c2c-ba3f-b0e5ce90c7c4}`, 1280×720, image demandée à Dualo sur `http://127.0.0.1:4747/api/camera/frame`, écran « en attente du téléphone » sinon).
   - `DualoWebcam.dll` (la source vidéo) est chargée par le service caméra de Windows : elle est copiée dans `C:\ProgramData\Dualo\webcam` sous un nom par version (`DualoWebcam-<hash>.dll`) et inscrite dans HKLM, avec une seule confirmation Windows (bouton « Installer la webcam » de la page Caméra, `apps/agent/src/webcam.ts`).
   - `dualo-webcam.exe` fait apparaître la caméra tant qu'il tourne ; Dualo le lance au démarrage.

@@ -4,8 +4,16 @@ export type Kind = "folder" | "image" | "video" | "audio" | "document" | "archiv
 export type Entry = { name: string; path: string; kind: Kind; size: number; mtime: number; ext: string; meta?: string };
 export type Root = { id: string; name: string; path?: string };
 export type Status = { app: string; version: string; deviceName: string; authorized: boolean; local: boolean; ffmpeg: boolean; os?: Os; features?: Features; setup?: boolean };
-export type ComponentId = "firewall" | "ffmpeg" | "webcam" | "screen" | "uxplay" | "cloudflared";
+export type ComponentId = "firewall" | "ffmpeg" | "webcam" | "screen" | "uxplay" | "scrcpy" | "cloudflared";
 export type Component = { id: ComponentId; state: "installed" | "present" | "absent" | "unavailable"; detail: string; size: number; admin: boolean; removable: boolean };
+/** Android screens (scrcpy): phones adb sees, and the one being shown. */
+export type AndroidStatus = {
+  installed: boolean;
+  phones: { serial: string; name: string; state: "ready" | "unauthorized" | "offline"; wifi: boolean }[];
+  showing: { serial: string; name: string; live: boolean } | null;
+  error: string;
+  pairing: { state: "idle" | "waiting" | "pairing" | "done" | "error"; error: string };
+};
 export type SetupJob = { running: boolean; doing: ComponentId[]; results: Partial<Record<ComponentId, string>> };
 export type Listing = { root: Root; path: string; entries: Entry[] };
 export type VideoInfo = { info: { duration: number; vcodec: string | null; acodec: string | null; width: number; height: number }; direct: boolean };
@@ -131,6 +139,10 @@ export const api = {
   revealTransfer: (id: number) => call<{ ok: boolean }>("POST", "/api/history/reveal", { id }),
   components: () => call<{ components: Component[] }>("GET", "/api/components"),
   setupJob: () => call<SetupJob>("GET", "/api/components/job"),
+  android: () => call<AndroidStatus>("GET", "/api/android"),
+  startAndroid: (serial?: string) => call<AndroidStatus>("POST", "/api/android/start", { serial }),
+  stopAndroid: () => call<AndroidStatus>("POST", "/api/android/stop", {}),
+  pairAndroid: (on: boolean) => call<{ qr: string }>("POST", "/api/android/pair", { on }),
   installComponents: (ids: ComponentId[]) => call<SetupJob>("POST", "/api/components/install", { ids }),
   removeComponent: (id: ComponentId) => call<SetupJob>("POST", "/api/components/remove", { id }),
   firewall: () => call<{ missing: string[] }>("GET", "/api/firewall"),

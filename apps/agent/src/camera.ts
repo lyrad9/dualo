@@ -1,15 +1,18 @@
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { deviceOf, isAuthorized } from "./auth.ts";
 import { notify } from "./notify.ts";
+import { answerCamera, type CameraLink } from "./rtc.ts";
 
 /**
- * Phone camera → PC. The phone films in its browser (Chrome on Android, Safari on iPhone: the
- * camera needs an https page) and sends JPEG frames over /ws/camera?role=send. The PC's page
- * (/ws/camera?role=view) shows them, and the "Dualo" virtual webcam (Teams, Meet, Zoom) gets them
- * through onCameraFrame().
+ * Phone camera → PC. The phone films (public/cam.html, in the app or in its browser) and sends the
+ * video straight over the Wi-Fi: startCamera() answers its offer (rtc.ts). The PC's page
+ * (/ws/camera?role=view) shows the pictures, and the "Dualo" virtual webcam (Teams, Meet, Zoom)
+ * asks for the latest one (GET /api/camera/frame).
  *
+ * Pages opened before this version still send JPEG pictures over /ws/camera?role=send.
  * Messages: text {t:"info", w, h, facing, device} from the sender; binary = one JPEG frame.
  */
 
@@ -19,21 +22,52 @@ let sender: Peer | null = null;
 let info: { w: number; h: number; facing: string; device: string } | null = null;
 let lastFrame: Buffer | null = null;
 let lastAt = 0;
-const frameListeners = new Set<(jpeg: Buffer) => void>();
+let link: (CameraLink & { id: string }) | null = null;
 
-/** The latest frame for the "Dualo" webcam (null when no phone has sent one for 2.5 s). */
+/** The latest frame for the "Dualo" webcam. While the phone is linked, a short cut keeps the last picture instead of the waiting screen. */
 export function latestFrame(): Buffer | null {
-  return lastFrame && Date.now() - lastAt < 2500 ? lastFrame : null;
+  return lastFrame && Date.now() - lastAt < (link ? 10_000 : 2500) ? lastFrame : null;
 }
 
 export function cameraStatus() {
-  return { live: !!sender && Date.now() - lastAt < 3000, info, viewers: [...peers].filter((p) => p.role === "view").length };
+  return { live: (!!sender || !!link) && Date.now() - lastAt < 3000, info, viewers: [...peers].filter((p) => p.role === "view").length };
 }
 
-/** For the virtual webcam: every JPEG frame received. */
-export function onCameraFrame(fn: (jpeg: Buffer) => void): () => void {
-  frameListeners.add(fn);
-  return () => frameListeners.delete(fn);
+function gotFrame(jpeg: Buffer): void {
+  lastFrame = jpeg;
+  lastAt = Date.now();
+  toViewers(jpeg);
+}
+
+let linkedBefore = { device: "", at: 0 };
+
+/** A phone offers its camera: answer it. One camera at a time, the newest replaces the previous one. */
+export async function startCamera(sdp: string, device: string, facing: string): Promise<{ sdp: string; id: string }> {
+  const id = randomUUID();
+  const { sdp: answer, link: made } = await answerCamera(
+    sdp,
+    (jpeg) => link?.id === id && gotFrame(jpeg),
+    () => {
+      if (link?.id !== id) return;
+      link = null;
+      linkedBefore = { device, at: Date.now() };
+      toViewers(JSON.stringify({ t: "stopped" }));
+    },
+  );
+  sender?.ws.close(4000, "Une autre caméra a pris le relais");
+  const before = link;
+  link = { ...made, id };
+  before?.close();
+  info = { w: 1280, h: 720, facing, device };
+  toViewers(JSON.stringify({ t: "info", ...info }));
+  // A link made again after a cut, or for the other camera, is not news.
+  if (!before && !(linkedBefore.device === device && Date.now() - linkedBefore.at < 60_000))
+    notify({ to: "pc", kind: "device", title: `Caméra de ${device} connectée`, body: "Elle s'affiche dans Dualo › Webcam.", link: "#/webcam" });
+  return { sdp: answer, id };
+}
+
+export function stopCamera(id: string): void {
+  if (link?.id === id) link.close();
 }
 
 function toViewers(data: Buffer | string) {
@@ -56,6 +90,7 @@ wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
   if (role === "send") {
     // One camera at a time: the newest replaces the previous one.
     if (sender) sender.ws.close(4000, "Une autre caméra a pris le relais");
+    link?.close();
     sender = peer;
     notify({ to: "pc", kind: "device", title: `Caméra de ${name} connectée`, body: "Elle s'affiche dans Dualo › Caméra du téléphone.", link: "#/webcam" });
   } else {
@@ -66,11 +101,7 @@ wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
   ws.on("message", (data, isBinary) => {
     if (peer !== sender) return;
     if (isBinary) {
-      const jpeg = data as Buffer;
-      lastFrame = jpeg;
-      lastAt = Date.now();
-      toViewers(jpeg);
-      for (const fn of frameListeners) fn(jpeg);
+      gotFrame(data as Buffer);
       return;
     }
     try {

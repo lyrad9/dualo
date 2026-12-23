@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
-import { IS_MAC, IS_WIN } from "./platform.ts";
+import { IS_WIN } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 import * as unix from "./unix.ts";
 import { HttpError } from "./http.ts";
@@ -43,6 +43,7 @@ function ensureHelper(): ChildProcess {
 }
 
 function query(cmd: string, prefix: string, timeoutMs: number): Promise<string> {
+  used = Date.now();
   return new Promise((resolve) => {
     const w = { prefix, resolve };
     waiters.push(w);
@@ -56,6 +57,12 @@ function query(cmd: string, prefix: string, timeoutMs: number): Promise<string> 
     }, timeoutMs);
   });
 }
+
+/** 60 MB, only needed while someone looks at what is playing. */
+let used = 0;
+setInterval(() => {
+  if (helper && Date.now() - used > 2 * 60_000) helper.kill();
+}, 30_000).unref();
 
 export function stopPlayer(): void {
   helper?.kill();
@@ -212,7 +219,3 @@ export async function playerAction(action: string, value?: number): Promise<Play
   lastAt = 0; // read the new state now
   return playerState();
 }
-
-// Load the media helpers once in the background, so the first visit is quick.
-// (Not on macOS: reading Spotify or Music asks for a permission, better when the page is opened.)
-if (!IS_MAC) setTimeout(() => void playerState().catch(() => {}), 4000).unref();

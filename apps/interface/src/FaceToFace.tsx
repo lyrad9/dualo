@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { ArrowUpRight, Camera, Circle, CloudUpload, Maximize2, Square } from "lucide-react";
+import { ArrowUpRight, Camera, Circle, CloudUpload, Maximize2, MonitorSmartphone, Square } from "lucide-react";
 import { api, phoneUrl, transferThumb, type Clip, type Device, type Pairing, type PhoneAsset, type PhoneStatus, type Transfer } from "./api";
 import { BatteryBadge } from "./BatteryBadge";
 import { FirewallBanner } from "./FirewallBanner";
@@ -139,9 +139,17 @@ function Who({ phone, last, alone, loading, onSend }: { phone: PhoneStatus; last
         {phone.connected ? "Dépose un fichier sur le téléphone, il arrive dedans." : "Ouvre Dualo sur le téléphone, sur le même Wi-Fi que ce PC."}
       </p>
       {phone.connected ? (
-        <Button variant="primary" className="mt-6 h-11 px-5 text-[15px]" icon={<CloudUpload className="size-[18px]" />} onClick={onSend}>
-          Envoyer un fichier
-        </Button>
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          <Button variant="primary" className="h-11 px-5 text-[15px]" icon={<CloudUpload className="size-[18px]" />} onClick={onSend}>
+            Envoyer un fichier
+          </Button>
+          {/* An iPhone sends its screen by itself (AirPlay); an Android phone is asked for it. */}
+          {can().airplay && !isIphone(phone) && (
+            <a href="#/iphone" tabIndex={-1}>
+              <Button className="h-11 px-5 text-[15px]" icon={<MonitorSmartphone className="size-[18px]" />}>Voir son écran</Button>
+            </a>
+          )}
+        </div>
       ) : (
         <a href="#/pair" className="mt-6 inline-block">
           <Button className="h-11 px-5 text-[15px]">Connecter un autre téléphone</Button>
@@ -151,6 +159,7 @@ function Who({ phone, last, alone, loading, onSend }: { phone: PhoneStatus; last
   );
 }
 
+const isIphone = (phone: PhoneStatus) => /iphone|ipad/i.test(`${phone.model ?? ""} ${phone.name ?? ""}`);
 const startOfDay = () => new Date().setHours(0, 0, 0, 0);
 
 /** The last photos of the phone, dealt like a hand of cards. */
@@ -177,7 +186,7 @@ function Recent({ phone }: { phone: PhoneStatus }) {
 function Phone({ phone, over, dropping, alone, onSend }: { phone: PhoneStatus; over: boolean; dropping: boolean; alone: boolean; onSend: () => void }) {
   const airplay = can().airplay;
   const { canvas, status, live, size, recording, supported, screenshot, record } = useAirplay(true, airplay);
-  const iphone = /iphone|ipad/i.test(`${phone.model ?? ""} ${phone.name ?? ""}`);
+  const iphone = isIphone(phone);
   const portrait = !live || size.h > size.w;
   const [wall, setWall] = useState<string | null>(null);
   useEffect(() => {

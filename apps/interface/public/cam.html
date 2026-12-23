@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1020">
+<title>Webcam Dualo</title>
+<!-- Kept tiny and alone in its file: in a browser it comes through the Internet address of the PC
+     (the camera needs https), which can be very slow. The video itself goes straight over the Wi-Fi. -->
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0b1020;color:#fff;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#0b1020}
+video.me{transform:scaleX(-1)}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 0;display:flex;justify-content:center;pointer-events:none}
+#state{display:flex;align-items:center;gap:8px;max-width:calc(100vw - 132px);padding:9px 15px;border-radius:99px;background:rgba(11,16,32,.72);font-weight:600;font-size:15px}
+#dot{flex:none;width:9px;height:9px;border-radius:9px;background:#8b94b3}
+.live #dot{background:#14d9c4}.wait #dot{background:#ffb03a}.bad #dot{background:#ff5d73}
+#help{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 34px 90px;text-align:center}
+#help h1{font-size:27px;line-height:1.15;letter-spacing:-.02em}
+#help p{color:#c3cae0;max-width:32ch}
+.live #help,.wait #help{display:none}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:0 16px calc(env(safe-area-inset-bottom) + 18px)}
+button{appearance:none;border:0;height:54px;padding:0 22px;border-radius:18px;font:600 16.5px/1 inherit;font-family:inherit;color:#fff;background:rgba(40,50,86,.86)}
+button:active{transform:scale(.97)}
+#go{background:#2e5bff;min-width:180px}
+.live #go,.wait #go{background:#e5484d}
+button:focus-visible{outline:3px solid #9db4ff;outline-offset:2px}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+<div id="top"><div id="state" role="status"><span id="dot"></span><span id="txt">Caméra arrêtée</span></div></div>
+<div id="help"><h1>Ton téléphone devient la webcam du PC</h1><p id="msg">Le téléphone et le PC doivent être sur le même Wi-Fi. Dans Meet, Teams ou Zoom, choisis la caméra « Dualo ».</p></div>
+<div id="bar"><button id="go">Filmer</button><button id="flip">Caméra avant</button></div>
+<script>
+const $=i=>document.getElementById(i),v=$("v"),app=window.ReactNativeWebView,HELP=$("msg").textContent;
+let on=false,facing="environment",stream=null,pc=null,id="",turn=0,fails=0,retry=0,lock=null;
+
+// The app carries the two messages to the PC itself; a browser asks the address it came from.
+const waiting={};let n=0;
+window.dualoReply=(k,ok,body)=>{const w=waiting[k];delete waiting[k];if(w)ok?w[0](body):w[1](new Error(body))};
+function ask(path,body){
+  if(app)return new Promise((y,z)=>{const k=++n;waiting[k]=[y,z];app.postMessage(JSON.stringify({type:"ask",k,path,body}));setTimeout(()=>{if(waiting[k]){delete waiting[k];z(new Error("Le PC ne répond pas."))}},25000)});
+  return fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Le PC ne répond pas.");return j});
+}
+function show(cls,text,help){document.body.className=cls;$("txt").textContent=text;if(help)$("msg").textContent=help;$("go").textContent=on?"Arrêter":"Filmer";$("flip").textContent=facing==="user"?"Caméra arrière":"Caméra avant"}
+
+async function camera(){
+  stream?.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:facing,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}});
+  const t=stream.getVideoTracks()[0];
+  if("contentHint" in t)t.contentHint="motion";
+  t.onended=()=>on&&restart(300);          // taken by a call, or by another app
+  v.srcObject=stream;v.className=facing==="user"?"me":"";
+  await v.play().catch(()=>{});
+  return t;
+}
+
+async function connect(){
+  const mine=++turn;clearTimeout(retry);drop();
+  show("wait",fails?"Reconnexion au PC…":"Connexion au PC…");
+  try{
+    let track=stream?.getVideoTracks()[0];
+    if(!track||track.readyState!=="live")track=await camera();
+    if(mine!==turn)return;
+    const p=pc=new RTCPeerConnection({iceServers:[]});
+    const tr=p.addTransceiver(track,{direction:"sendonly",streams:[stream]});
+    const all=RTCRtpSender.getCapabilities?.("video")?.codecs||[],h=all.filter(c=>/h264/i.test(c.mimeType));
+    if(h.length&&tr.setCodecPreferences)try{tr.setCodecPreferences([...h,...all.filter(c=>/rtx/i.test(c.mimeType))])}catch{}
+    p.onconnectionstatechange=()=>{
+      if(p!==pc)return;
+      if(p.connectionState==="connected"){fails=0;show("live","En direct vers le PC")}
+      if(p.connectionState==="disconnected")show("wait","Wi-Fi coupé, un instant…");
+      if(p.connectionState==="failed")again();
+    };
+    await p.setLocalDescription(await p.createOffer());
+    if(p.iceGatheringState!=="complete")await new Promise(r=>{const t=setTimeout(r,1500);p.addEventListener("icegatheringstatechange",()=>{if(p.iceGatheringState==="complete"){clearTimeout(t);r()}})});
+    const a=await ask("/api/camera/offer",{sdp:p.localDescription.sdp,facing});
+    if(mine!==turn)return;
+    id=a.id;
+    await p.setRemoteDescription({type:"answer",sdp:a.sdp});
+    try{
+      const s=tr.sender.getParameters();
+      if(s.encodings?.length){s.encodings[0].maxBitrate=4e6;s.encodings[0].maxFramerate=30;s.degradationPreference="maintain-framerate";await tr.sender.setParameters(s)}
+    }catch{}
+    setTimeout(()=>{if(p===pc&&p.connectionState!=="connected")again()},9000);
+  }catch(e){
+    if(mine!==turn)return;
+    if(e.name==="NotAllowedError")return stop("Autorise la caméra","Le téléphone refuse la caméra. Autorise-la pour Dualo dans ses réglages, puis réessaie.");
+    if(e.name==="NotFoundError")return stop("Caméra introuvable",e.message);
+    console.error(e);again(e.message);
+  }
+}
+function drop(){const p=pc;pc=null;if(p){p.onconnectionstatechange=null;p.close()}}
+function again(why){
+  fails++;drop();
+  if(fails===3)return stop("Le PC est injoignable",(why?why+" ":"")+"Vérifie que le téléphone et le PC sont sur le même Wi-Fi, puis réessaie.");
+  restart(fails*1000);
+}
+function restart(ms){clearTimeout(retry);show("wait","Reconnexion au PC…");retry=setTimeout(()=>on&&connect(),ms)}
+function stop(text,help){
+  on=false;turn++;clearTimeout(retry);drop();fails=0;
+  if(id)ask("/api/camera/stop",{id}).catch(()=>{});id="";
+  stream?.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;lock?.release?.().catch(()=>{});lock=null;
+  show(help?"bad":"",text||"Caméra arrêtée",help||HELP);
+}
+async function awake(){try{lock=await navigator.wakeLock?.request("screen")}catch{}}
+$("go").onclick=()=>{if(on)return stop();on=true;fails=0;awake();connect()};
+$("flip").onclick=async()=>{
+  facing=facing==="user"?"environment":"user";show(document.body.className,$("txt").textContent);
+  if(!on)return;
+  // The link stays: only the picture changes.
+  try{const t=await camera(),s=pc?.getSenders()[0];if(s&&pc.connectionState==="connected")await s.replaceTrack(t);else connect()}catch(e){again(e.message)}
+};
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden||!on)return;
+  awake();
+  const t=stream?.getVideoTracks()[0];
+  if(!t||t.readyState!=="live"||t.muted||pc?.connectionState!=="connected"){stream?.getTracks().forEach(x=>x.stop());stream=null;fails=0;connect()}
+});
+if(!navigator.mediaDevices?.getUserMedia){app?.postMessage('{"type":"nocam"}');$("bar").hidden=true;show("bad","Caméra indisponible ici","Ouvre la webcam depuis l'app Dualo : onglet Partager, puis « Utiliser comme webcam ».")}
+</script>
+</body>
+</html>

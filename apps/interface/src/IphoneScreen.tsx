@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { Camera, Circle, Maximize, Square } from "lucide-react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Camera, Circle, Maximize, Square, X } from "lucide-react";
 import { toast } from "sonner";
+import { AndroidGuide } from "./AndroidGuide";
+import { api } from "./api";
+import { Segmented } from "./controls";
 import { PhoneFrame, phoneStyle } from "./PhoneFrame";
-import { Button, Spinner } from "./ui";
+import { Spinner } from "./ui";
 
 type Status = { installed: boolean; running: boolean; streaming: boolean; width: number; height: number; recording: boolean; device?: { name: string; model: string } | null };
 
-/** The iPhone's screen, received by AirPlay on the PC: its state, its picture (drawn in `canvas`) and what to do with it. */
+/** The phone's screen on the PC (iPhone: AirPlay, Android: scrcpy): its state, its picture (drawn in `canvas`) and what to do with it. */
 export function useAirplay(local: boolean, enabled = true) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -49,6 +52,8 @@ export function useAirplay(local: boolean, enabled = true) {
       if (typeof e.data === "string") {
         const m = JSON.parse(e.data);
         if (m.t === "config") {
+          // Whose screen this is, without waiting for the next status.
+          if (m.device) setStatus((s) => s && { ...s, device: m.device });
           try {
             decoder?.close();
           } catch {
@@ -99,7 +104,7 @@ export function useAirplay(local: boolean, enabled = true) {
       if (!b) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(b);
-      a.download = `iPhone ${new Date().toLocaleString("fr-FR").replace(/[/:]/g, "-")}.png`;
+      a.download = `${status?.device?.name ?? "Téléphone"} ${new Date().toLocaleString("fr-FR").replace(/[/:]/g, "-")}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       toast.success("Capture enregistrée", { description: "Dans tes Téléchargements." });
@@ -115,44 +120,54 @@ export function useAirplay(local: boolean, enabled = true) {
 }
 
 /**
- * The iPhone's screen in full size.
+ * The phone's screen in full size.
  * Open http://localhost:4747/#/iphone in any browser on the PC to look at it.
  */
 export function IphoneScreen({ local }: { local: boolean }) {
   const { canvas, status, live, size, recording, fps, supported, screenshot, record } = useAirplay(local);
   const portrait = size.h > size.w;
+  const android = status?.device?.model === "android";
+  const [kind, setKind] = useState<"iphone" | "android" | null>(null);
+  // Opens on the kind of phone that was here last.
+  useEffect(() => {
+    api.devices()
+      .then((d) => {
+        const last = d.filter((x) => x.kind === "iphone" || x.kind === "ipad" || x.kind === "android").sort((a, b) => b.lastSeen - a.lastSeen)[0];
+        setKind((k) => k ?? (last?.kind === "android" ? "android" : "iphone"));
+      })
+      .catch(() => setKind((k) => k ?? "iphone"));
+  }, []);
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:px-7">
-        <h1 className="display text-2xl">Écran de l'iPhone</h1>
-        {live && (
-          <span className="text-sm tabular-nums text-muted-foreground">
-            {status?.device?.name ? `${status.device.name} · ` : ""}
-            {size.w}×{size.h} · {fps} i/s
-          </span>
+      <div className="flex min-h-16 items-center gap-4 px-4 py-2 sm:px-7">
+        <div className="min-w-0 flex-1">
+          <h1 className="display truncate pb-1 text-2xl leading-tight">{live ? (status?.device?.name ?? "Téléphone") : "Écran du téléphone"}</h1>
+          {live && (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground" title={`${size.w}×${size.h}, ${fps} images par seconde`}>
+              <span className={`size-2 rounded-full ${recording ? "animate-pulse bg-red-600" : "bg-emerald-500"}`} aria-hidden="true" />
+              {recording ? "Vidéo en cours" : "En direct"}
+            </p>
+          )}
+        </div>
+        {(live || recording) && (
+          <div className="dock flex shrink-0 items-center gap-0.5 rounded-2xl p-1" role="toolbar" aria-label="Écran du téléphone">
+            <Tool label="Capture" icon={<Camera />} onClick={screenshot} disabled={!live} />
+            {local && (
+              <Tool
+                label={recording ? "Arrêter la vidéo" : "Filmer"}
+                className={recording ? "bg-red-600 text-white hover:bg-red-700 hover:text-white" : ""}
+                icon={recording ? <Square className="fill-current" /> : <Circle className="fill-red-500 text-red-500" />}
+                onClick={record}
+              />
+            )}
+            <Tool label="Plein écran" icon={<Maximize />} onClick={() => canvas.current?.requestFullscreen?.()} disabled={!live} />
+            {local && android && <Tool label="Fermer" icon={<X />} onClick={() => api.stopAndroid().catch(() => {})} />}
+          </div>
         )}
-        <div className="flex-1" />
-        <Button variant="ghost" icon={<Camera className="size-4" />} onClick={screenshot} disabled={!live}>
-          Capture
-        </Button>
-        {local && (
-          <Button
-            variant="ghost"
-            className={recording ? "bg-red-600 text-white hover:bg-red-700 hover:text-white" : ""}
-            icon={recording ? <Square className="size-4 fill-current" /> : <Circle className="size-4 fill-red-500 text-red-500" />}
-            onClick={record}
-            disabled={!live && !recording}
-          >
-            {recording ? "Arrêter" : "Enregistrer"}
-          </Button>
-        )}
-        <Button variant="ghost" icon={<Maximize className="size-4" />} onClick={() => canvas.current?.requestFullscreen?.()} disabled={!live}>
-          Plein écran
-        </Button>
       </div>
 
-      <div className="relative flex min-h-0 flex-1 items-center justify-center p-4 [container-type:size]">
+      <div className="relative flex min-h-0 flex-1 justify-center overflow-y-auto p-4 [align-items:safe_center] scrollbar-thin [container-type:size]">
         <div className={live ? "flex max-h-full max-w-full items-center justify-center" : "hidden"}>
           <PhoneFrame
             width={size.w}
@@ -167,25 +182,60 @@ export function IphoneScreen({ local }: { local: boolean }) {
           <div className="flex max-w-md flex-col items-center gap-4 text-center">
             {!supported ? (
               <p className="text-muted-foreground">Ouvre cette page sur le PC lui-même (http://localhost:4747/#/iphone) : le décodage vidéo n'est disponible que là.</p>
-            ) : status && !status.installed ? (
-              <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) n'est pas installé : ajoute-le dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.</p>
-            ) : (
+            ) : kind === null ? null : (
               <>
-                <Spinner className="size-7 text-brand" />
-                <p className="text-lg font-semibold">En attente de l'iPhone</p>
-                <ol className="space-y-1 text-left text-sm text-muted-foreground">
-                  <li>1. iPhone sur le même Wi-Fi que ce PC.</li>
-                  <li>2. Ouvre le <b>Centre de contrôle</b> (glisse depuis le coin en haut à droite).</li>
-                  <li>3. Touche <b>Recopie de l'écran</b>, puis <b>Dualo</b>.</li>
-                </ol>
-                <p className="text-xs text-muted-foreground">
-                  Si « Dualo » n'apparaît pas : sur l'accueil de Dualo (sur ce PC), touche « Autoriser » dans l'encart du pare-feu.
-                </p>
+                {local && (
+                  <Segmented
+                    label="Téléphone"
+                    value={kind}
+                    onChange={setKind}
+                    options={[
+                      { value: "iphone", label: "iPhone" },
+                      { value: "android", label: "Android" },
+                    ]}
+                  />
+                )}
+                {kind === "android" && local ? <AndroidGuide /> : <IphoneGuide installed={status?.installed !== false} />}
               </>
             )}
           </div>
         )}
       </div>
     </div>
+  );
+}
+
+/** A button of the bar: its name shows when there is room, and in a tooltip otherwise. */
+function Tool({ label, icon, className = "", ...rest }: { label: string; icon: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...rest}
+      type="button"
+      title={label}
+      aria-label={label}
+      className={`flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl px-2.5 text-sm font-medium transition-colors hover:bg-hover disabled:opacity-40 lg:px-3.5 [&_svg]:size-[18px] [&_svg]:shrink-0 ${className}`}
+    >
+      {icon}
+      <span className="hidden whitespace-nowrap lg:inline">{label}</span>
+    </button>
+  );
+}
+
+function IphoneGuide({ installed }: { installed: boolean }) {
+  return !installed ? (
+    <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) n'est pas installé : ajoute-le dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.</p>
+  ) : (
+    <>
+      <Spinner className="size-7 text-brand" />
+      <p className="text-lg font-semibold">En attente de l'iPhone</p>
+      <ol className="space-y-1 text-left text-sm text-muted-foreground">
+        <li>1. iPhone sur le même Wi-Fi que ce PC.</li>
+        <li>2. Ouvre le <b>Centre de contrôle</b> (glisse depuis le coin en haut à droite).</li>
+        <li>3. Touche <b>Recopie de l'écran</b>, puis <b>Dualo</b>.</li>
+      </ol>
+      <p className="text-xs text-muted-foreground">
+        Si « Dualo » n'apparaît pas : sur l'accueil de Dualo (sur ce PC), touche « Autoriser » dans l'encart du pare-feu.
+      </p>
+    </>
   );
 }

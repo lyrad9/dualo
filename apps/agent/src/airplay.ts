@@ -10,6 +10,7 @@ import { isAuthorized } from "./auth.ts";
 import { CACHE_DIR, FOLDERS } from "./config.ts";
 import { COMPONENTS_DIR, FFMPEG, features, onPath } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
+import { FlvWriter, nalUnits } from "./flv.ts";
 import { notify } from "./notify.ts";
 
 /**
@@ -81,15 +82,42 @@ let lastKey: Buffer | null = null; // newest keyframe AU (with SPS/PPS): new vie
 let width = 0;
 let height = 0;
 
+/** Another phone's screen takes the same road (android.ts). While it is shown, AirPlay waits. */
+let other: { name: string; model: string } | null = null;
+/** Everything since the newest keyframe: who opens the page then gets a clean picture at once. */
+let sinceKey: { frame: Buffer; ms: number }[] = [];
+let sinceKeySize = 0;
+
+export function startOther(device: { name: string; model: string }): void {
+  other = device;
+  lastKey = null;
+  sinceKey = [];
+  au = [];
+  for (const v of viewers) v.needKey = true;
+}
+/** One complete H.264 picture (Annex B) and its time in milliseconds. */
+export function feedOther(data: Buffer, ms: number): void {
+  if (!other) return;
+  // Encoders separate the parts of a picture with 3 or 4 bytes; the rest of this file expects 4.
+  au = nalUnits(data).flatMap((u) => [START, u]);
+  emit(ms);
+}
+export function endOther(): void {
+  other = null;
+  lastKey = null;
+  sinceKey = [];
+  for (const v of viewers) v.needKey = true;
+}
+
 export function airplayStatus() {
   return {
     installed: features.airplay && existsSync(RECEIVER),
     running: receiverRunning,
-    streaming: Date.now() - lastPacket < 3000,
+    streaming: other ? lastKey !== null : Date.now() - lastPacket < 3000,
     width,
     height,
     recording: recording !== null,
-    device: client,
+    device: other ?? client,
     viewers: viewers.size,
   };
 }
@@ -200,7 +228,7 @@ function spsSize(sps: Buffer): [number, number] | null {
   }
 }
 
-function emit() {
+function emit(ms = performance.now()) {
   if (!au.length) return;
   const data = Buffer.concat(au);
   au = [];
@@ -221,17 +249,23 @@ function emit() {
   }
   if (key) lastKey = data;
   if (recording) {
-    recording.write(data);
+    if (recTimed) recTimed.write(data, key, ms);
+    else recording.write(data);
     recFrames++;
   }
   const frame = Buffer.concat([Buffer.from([key ? 1 : 0]), data]);
+  if (other) {
+    if (key) [sinceKey, sinceKeySize] = [[], 0];
+    sinceKey.push({ frame, ms });
+    sinceKeySize += frame.length;
+  }
   for (const v of viewers) {
     if (v.ws.readyState !== v.ws.OPEN) continue;
     if (v.ws.bufferedAmount > 2_000_000) v.needKey = true;
     if (v.needKey) {
       if (!key) continue;
       v.needKey = false;
-      v.ws.send(JSON.stringify({ t: "config", codec: codecString, width, height }));
+      v.ws.send(JSON.stringify({ t: "config", codec: codecString, width, height, device: other ?? client }));
     }
     v.ws.send(frame, { binary: true });
   }
@@ -239,7 +273,7 @@ function emit() {
 
 const udp = createSocket("udp4");
 udp.on("message", (pkt) => {
-  if (pkt.length < 13 || pkt[0] >> 6 !== 2) return;
+  if (other || pkt.length < 13 || pkt[0] >> 6 !== 2) return;
   if (!wasStreaming || Date.now() - lastPacket > 5000) {
     wasStreaming = true;
     notify({ to: "pc", kind: "device", title: "Recopie de l'iPhone en cours", body: "L'écran de l'iPhone s'affiche dans Dualo › Écran de l'iPhone.", link: "#/iphone" });
@@ -289,23 +323,36 @@ udp.bind(RTP_PORT, "127.0.0.1");
 
 let recording: WriteStream | null = null;
 let recordingFile = "";
+let recName = "iPhone";
 let recFrames = 0;
 let recStart = 0;
+/** Android only sends a picture when something moves: its recordings keep the time of each one. */
+let recTimed: FlvWriter | null = null;
 
 export function startRecording(): string {
   if (recording) return recordingFile;
   const dir = join(CACHE_DIR, "airplay");
   mkdirSync(dir, { recursive: true });
-  recordingFile = join(dir, `rec-${Date.now()}.h264`);
+  recordingFile = join(dir, `rec-${Date.now()}.${other ? "flv" : "h264"}`);
   recording = createWriteStream(recordingFile);
+  recTimed = other ? new FlvWriter(recording, spsSize) : null;
+  recName = other ? other.name : "iPhone";
   recFrames = 0;
   recStart = Date.now();
-  if (lastKey) {
+  // From the last complete picture, or the first seconds would be missing.
+  if (recTimed) for (const { frame, ms } of sinceKey) recTimed.write(frame.subarray(1), frame[0] === 1, ms);
+  else if (lastKey) {
     recording.write(lastKey); // start on a keyframe
     recFrames++;
   }
   return recordingFile;
 }
+
+/** The phone was turned while filming: a video has one size, so every picture is fitted into the first one. */
+const upright = ([w, h]: [number, number]) => [
+  "-vf", `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:-1:-1,setsar=1`,
+  "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+];
 
 /** Stop and turn the raw H.264 into an MP4 in Videos\Dualo. */
 export async function stopRecording(): Promise<string | null> {
@@ -315,12 +362,14 @@ export async function stopRecording(): Promise<string | null> {
   const rate = Math.min(60, Math.max(1, recFrames / Math.max(0.5, (Date.now() - recStart) / 1000)));
   await new Promise<void>((r) => recording!.end(() => r()));
   recording = null;
+  const timed = recTimed;
+  recTimed = null;
   const outDir = join(FOLDERS.videos, "Dualo");
   mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  const out = join(outDir, `iPhone ${stamp}.mp4`);
+  const out = join(outDir, `${recName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").trim() || "Android"} ${stamp}.mp4`);
   await new Promise<void>((done) => {
-    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-r", rate.toFixed(3), "-i", raw, "-c", "copy", out], { windowsHide: true });
+    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", ...(timed ? [] : ["-r", rate.toFixed(3)]), "-i", raw, ...(timed?.turned ? upright(timed.turned) : ["-c", "copy"]), out], { windowsHide: true });
     p.on("exit", () => done());
     p.on("error", () => done());
   });
@@ -336,9 +385,13 @@ wss.on("connection", (ws: WebSocket) => {
   viewers.add(v);
   ensureReceiver();
   // Start right away from the last keyframe if we have one.
-  if (lastKey && Date.now() - lastPacket < 3000) {
+  if (other && sinceKey.length && sinceKeySize < 1_500_000) {
     v.needKey = false;
-    ws.send(JSON.stringify({ t: "config", codec: codecString, width, height }));
+    ws.send(JSON.stringify({ t: "config", codec: codecString, width, height, device: other ?? client }));
+    for (const { frame } of sinceKey) ws.send(frame, { binary: true });
+  } else if (!other && lastKey && Date.now() - lastPacket < 3000) {
+    v.needKey = false;
+    ws.send(JSON.stringify({ t: "config", codec: codecString, width, height, device: other ?? client }));
     ws.send(Buffer.concat([Buffer.from([1]), lastKey]), { binary: true });
   }
   ws.on("close", () => viewers.delete(v));

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Cast, Check, Clapperboard, Globe, MonitorUp, ShieldCheck, Trash2, TriangleAlert, Video, type LucideIcon } from "lucide-react";
+import { Cast, Check, Clapperboard, Globe, MonitorUp, ShieldCheck, Smartphone, Trash2, TriangleAlert, Video, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Component, type ComponentId, type SetupJob } from "./api";
 import { Button, IconButton, Logo, Spinner } from "./ui";
@@ -14,6 +14,7 @@ const ABOUT: Record<ComponentId, { icon: LucideIcon; name: string; program?: str
   webcam: { icon: Video, name: "Webcam Dualo", use: "La caméra du téléphone devient celle du PC dans Meet, Teams et Zoom." },
   screen: { icon: MonitorUp, name: "Second écran", program: "Virtual Display Driver", use: "Agrandit ton bureau sur un téléphone, une tablette ou une TV, comme un deuxième moniteur." },
   uxplay: { icon: Cast, name: "Écran de l'iPhone sur le PC", program: "UxPlay", use: "Reçoit la recopie d'écran AirPlay. Utile seulement avec un iPhone ou un iPad." },
+  scrcpy: { icon: Smartphone, name: "Écran d'un Android sur le PC", program: "scrcpy", use: "Affiche l'écran d'un téléphone Android, par câble USB ou par Wi-Fi." },
   cloudflared: { icon: Globe, name: "Accès hors de chez toi", program: "cloudflared", use: "Joint ce PC en 4G ou depuis un autre Wi-Fi. Reste coupé tant que tu ne l'actives pas dans les réglages." },
 };
 

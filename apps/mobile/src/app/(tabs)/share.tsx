@@ -262,22 +262,12 @@ export default function Share() {
         <SectionTitle>Webcam pour le PC</SectionTitle>
         <Card>
           <Text style={[styles.small, { color: t.muted }]}>
-            La caméra du téléphone filme pour le PC : visio (Meet, Teams, Zoom) ou simple aperçu. Elle s'ouvre dans le navigateur, qui seul a le droit de filmer en continu.
+            La caméra du téléphone filme pour le PC : visio (Meet, Teams, Zoom) ou simple aperçu. La vidéo passe directement par ton Wi-Fi.
           </Text>
           <Button
             title="Utiliser comme webcam"
             size="md"
-            onPress={() => {
-              const url = bridge.webcamUrl();
-              if (!url) {
-                Alert.alert(
-                  "Accès hors domicile désactivé",
-                  "Pour filmer, le navigateur a besoin de l'adresse sécurisée du PC. Sur le PC : Réglages de Dualo › active « Accès hors domicile », puis rouvre l'app Dualo ici.",
-                );
-                return;
-              }
-              void Linking.openURL(url);
-            }}
+            onPress={() => router.push("/webcam")}
             style={{ marginTop: 14 }}
           />
         </Card>

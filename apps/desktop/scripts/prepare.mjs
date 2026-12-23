@@ -23,6 +23,8 @@ const DOWNLOADS = {
   "win32-x64": [
     ["ffmpeg/ffmpeg.exe", `${FFMPEG}/ffmpeg-win32-x64.gz`, "8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77"],
     ["ffmpeg/ffprobe.exe", `${FFMPEG}/ffprobe-win32-x64.gz`, "f309e6223ad89d2fe54bccd420a7709b66fd27540674e92309578ed491a43c8d"],
+    // Android screens. The version is also written in agent/src/android.ts (VERSION).
+    ["scrcpy/scrcpy-server", "https://github.com/Genymobile/scrcpy/releases/download/v5.2/scrcpy-win64-v5.2.zip", "f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa"],
   ],
   "linux-x64": [
     ["ffmpeg/ffmpeg", `${FFMPEG}/ffmpeg-linux-x64.gz`, "bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa"],
@@ -58,7 +60,15 @@ for (const [path, url, sha256] of DOWNLOADS) {
   const got = createHash("sha256").update(data).digest("hex");
   if (got !== sha256) throw new Error(`${url} : empreinte ${got}, attendue ${sha256}`);
   if (url.endsWith(".tgz")) execFileSync("tar", ["-xzf", "-", "-C", dirname(file)], { input: data });
-  else {
+  else if (url.endsWith(".zip")) {
+    // Only what Dualo runs: adb and the program it puts on the phone, not scrcpy's own window.
+    const zip = join(TAURI, "target", "downloads", "archive.zip");
+    mkdirSync(dirname(zip), { recursive: true });
+    writeFileSync(zip, data);
+    const wanted = ["adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "scrcpy-server"].map((f) => `*/${f}`);
+    execFileSync(join(process.env.SystemRoot, "System32", "tar.exe"), ["-xf", zip, "--strip-components=1", "-C", dirname(file), ...wanted]);
+    writeFileSync(join(dirname(file), "README.txt"), "scrcpy 5.2 (https://github.com/Genymobile/scrcpy), sous licence Apache-2.0 : programme envoyé sur le téléphone pour filmer son écran.\nadb (https://developer.android.com/tools/adb), Android Open Source Project, sous licence Apache-2.0.\nProgrammes séparés lancés par Dualo.\n");
+  } else {
     writeFileSync(`${file}.tmp`, url.endsWith(".gz") ? gunzipSync(data) : data);
     renameSync(`${file}.tmp`, file);
   }
@@ -81,7 +91,7 @@ writeFileSync(
     ? "FFmpeg 7.1.1 (https://ffmpeg.org) avec x264 (https://www.videolan.org/developers/x264.html), sous licence GPL-2.0 ou ultérieure.\nCompilé depuis les sources par apps/desktop/scripts/ffmpeg-macos.sh (https://github.com/lyrad9/dualo), qui donne les adresses et les versions exactes.\n"
     : "FFmpeg 6.1 (https://ffmpeg.org), sous licence GPL-3.0. Programme séparé lancé par Dualo.\nBinaires : https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1 (cette page donne l'origine de chaque version et ses sources).\n",
 );
-// Windows: these three are shipped compressed, and unpacked only if the user ticks them
+// Windows: these four are shipped compressed, and unpacked only if the user ticks them
 // ("Prépare ton PC", agent/src/components.ts).
 if (WIN) {
   const list = (dir) =>
@@ -111,7 +121,7 @@ if (WIN) {
     }
     return [name, { sha256, size }];
   };
-  writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(await Promise.all(["ffmpeg", "uxplay", "cloudflared"].map(pack))), null, 2));
+  writeFileSync(manifestFile, JSON.stringify(Object.fromEntries(await Promise.all(["ffmpeg", "uxplay", "scrcpy", "cloudflared"].map(pack))), null, 2));
 }
 // What the heavy files are: a light update (scripts/release.mjs) only replaces an app that has the same.
 if (WIN) {
