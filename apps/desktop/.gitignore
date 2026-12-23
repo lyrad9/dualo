@@ -2,6 +2,7 @@ src-tauri/target/
 src-tauri/node/
 src-tauri/gen/
 src-tauri/uxplay/
+src-tauri/scrcpy/
 src-tauri/cloudflared/
 src-tauri/ffmpeg/
 src-tauri/helper/

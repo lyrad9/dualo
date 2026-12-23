@@ -175,7 +175,7 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
     back = { name: "home" };
   } else if (route.name === "iphone") {
     page = <IphoneScreen local={status.local} />;
-    title = "Écran de l'iPhone";
+    title = "Écran du téléphone";
     back = { name: "home" };
   } else if (route.name === "camera") {
     page = <CameraSend />;

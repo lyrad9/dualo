@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { createSocket } from "node:dgram";
 import type { IncomingMessage } from "node:http";
 import { networkInterfaces } from "node:os";
 import { parseCookies } from "./http.ts";
@@ -57,7 +57,7 @@ export function isAuthorized(req: IncomingMessage, url: URL): boolean {
 }
 
 // Interfaces that have a default gateway are the real network (Wi-Fi / Ethernet), not
-// VirtualBox / Hyper-V adapters. Windows tells us which ones; ask once in the background.
+// VirtualBox / Hyper-V adapters. Asked again regularly: it must cost nothing.
 let routed = new Set<string>();
 export async function detectRoutedAddresses(): Promise<void> {
   if (!IS_WIN) {
@@ -65,15 +65,23 @@ export async function detectRoutedAddresses(): Promise<void> {
     routed = new Set(list.filter((ni) => ni.family === "IPv4").map((ni) => ni.address));
     return;
   }
-  const ps =
-    "Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | " +
-    "ForEach-Object { $_.IPv4Address.IPAddress }";
-  return new Promise((done) =>
-    execFile("powershell.exe", ["-NoProfile", "-Command", ps], { windowsHide: true, timeout: 15_000 }, (err, out) => {
-      if (!err) routed = new Set(out.split(/\s+/).filter(Boolean));
-      done();
-    }),
-  );
+  const ip = await addressTowardsInternet();
+  const own = Object.values(networkInterfaces()).flat().find((ni) => ni?.address === ip);
+  // A VPN (alone on its network) is not where the phone is: the usual order is better then.
+  routed = new Set(own && own.netmask !== "255.255.255.255" ? [ip] : []);
+}
+
+/**
+ * The address this PC would use to reach the Internet. Choosing the peer of a UDP socket makes
+ * the system pick the route; nothing is sent (192.0.2.1 is reserved for documentation).
+ */
+function addressTowardsInternet(): Promise<string> {
+  return new Promise((done) => {
+    const s = createSocket("udp4");
+    const end = (ip: string) => (s.close(), done(ip));
+    s.once("error", () => end(""));
+    s.connect(53, "192.0.2.1", () => end(s.address().address));
+  });
 }
 
 /** LAN IPv4 addresses, the routed (real network) ones first. */

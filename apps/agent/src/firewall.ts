@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
 import { RECEIVER } from "./airplay.ts";
+import { adbProgram } from "./android.ts";
 import { IS_WIN } from "./platform.ts";
 
 /**
@@ -17,6 +18,9 @@ type Need = { name: string; program: string };
 function needs(): Need[] {
   const list: Need[] = [{ name: "Dualo (Node)", program: process.execPath }];
   if (existsSync(RECEIVER)) list.push({ name: "Dualo (AirPlay)", program: RECEIVER });
+  // adb hears the phone announce itself on the Wi-Fi.
+  const adb = adbProgram();
+  if (adb) list.push({ name: "Dualo (Android)", program: adb });
   return list;
 }
 

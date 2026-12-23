@@ -12,12 +12,12 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 use tauri::path::BaseDirectory;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_notification::NotificationExt;
 
 /// Where the agent listens. DUALO_PORT is a per-run override, as in the agent itself.
@@ -145,7 +145,35 @@ fn start_agent(app: &AppHandle) -> Option<Child> {
     }
 }
 
+/// Since when the window is closed (hidden). It is freed after a while: the web page inside takes
+/// about 150 MB, for nothing when nobody looks at it. Opening Dualo again builds it anew.
+static HIDDEN_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
+const FREE_AFTER: Duration = Duration::from_secs(120);
+static BUILDING: AtomicBool = AtomicBool::new(false);
+
 fn show(app: &AppHandle, hash: &str) {
+    *HIDDEN_SINCE.lock().unwrap() = None;
+    if app.get_webview_window("main").is_none() {
+        if BUILDING.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let (app, hash) = (app.clone(), hash.to_string());
+        // Not on this thread: on Windows, building a window from an event handler never returns.
+        thread::spawn(move || {
+            if let Some(mut config) = app.config().app.windows.first().cloned() {
+                config.url = WebviewUrl::App(format!("index.html{hash}").into());
+                match WebviewWindowBuilder::from_config(&app, &config).and_then(|b| b.build()) {
+                    Ok(w) => {
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                    Err(e) => log(&format!("fenêtre : {e}")),
+                }
+            }
+            BUILDING.store(false, Ordering::SeqCst);
+        });
+        return;
+    }
     if let Some(w) = app.get_webview_window("main") {
         if !hash.is_empty() {
             let _ = w.eval(&format!(
@@ -159,6 +187,20 @@ fn show(app: &AppHandle, hash: &str) {
     }
 }
 
+/// Frees the closed window, unless a file sent from it is still on its way.
+fn free_closed_window(app: &AppHandle) {
+    let long = HIDDEN_SINCE.lock().unwrap().map(|t| t.elapsed() > FREE_AFTER).unwrap_or(false);
+    if !long || !http("GET", "/api/busy", "").map_or(false, |r| r.contains("\"busy\":false")) {
+        return;
+    }
+    // Opened again in the meantime?
+    if HIDDEN_SINCE.lock().unwrap().take().is_some() {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.destroy();
+        }
+    }
+}
+
 /// Warn on the PC whenever an iPhone takes control of it.
 fn watch_remote(app: AppHandle) {
     thread::spawn(move || {
@@ -167,6 +209,7 @@ fn watch_remote(app: AppHandle) {
         let mut last_restart = SystemTime::UNIX_EPOCH;
         loop {
             thread::sleep(Duration::from_secs(2));
+            free_closed_window(&app);
             // Watchdog: the agent stopped (crash, started too early after boot…) → start it again.
             if !QUITTING.load(Ordering::SeqCst) {
                 let state = app.state::<Agent>();
@@ -300,6 +343,7 @@ fn main() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                *HIDDEN_SINCE.lock().unwrap() = Some(Instant::now());
             }
         })
         .build(tauri::generate_context!())
@@ -314,6 +358,8 @@ fn main() {
                 let _ = child.kill();
             }
         }
+        // Freeing the closed window must not end Dualo.
+        RunEvent::ExitRequested { api, code: None, .. } if !QUITTING.load(Ordering::SeqCst) => api.prevent_exit(),
         // Clicking the Dock icon brings the closed window back.
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show(app, ""),

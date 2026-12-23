@@ -1,15 +1,16 @@
 import type { CSSProperties, ReactNode } from "react";
 
 /**
- * A drawn iPhone around the mirrored screen: metal edge, black bezel, side buttons, and the top
+ * A drawn phone around the mirrored screen: metal edge, black bezel, side buttons, and the top
  * cut-out of the model (notch, Dynamic Island, or the older home-button design).
  * Sizes are in `cqmin` (the frame's short side), so the drawing scales with the window.
  */
 
-export type PhoneStyle = "notch" | "island" | "home";
+export type PhoneStyle = "notch" | "island" | "home" | "android";
 
 /** From the model id UxPlay reports (iPhone11,8 = XR). Unknown → notch, the most common look. */
 export function phoneStyle(model?: string | null): PhoneStyle {
+  if (model === "android") return "android";
   const m = /^iPhone(\d+),(\d+)$/.exec(model ?? "");
   if (!m) return "notch";
   const [major, minor] = [Number(m[1]), Number(m[2])];
@@ -25,6 +26,7 @@ const GEO: Record<PhoneStyle, { side: number; end: number; outer: number; screen
   notch: { side: 0.045, end: 0.045, outer: 0.15, screen: 0.11 },
   island: { side: 0.035, end: 0.035, outer: 0.16, screen: 0.13 },
   home: { side: 0.06, end: 0.2, outer: 0.15, screen: 0.0 },
+  android: { side: 0.03, end: 0.035, outer: 0.12, screen: 0.09 },
 };
 
 type Props = { width: number; height: number; style?: PhoneStyle; fit: CSSProperties; children: ReactNode };
@@ -42,12 +44,18 @@ export function PhoneFrame({ width, height, style = "notch", fit, children }: Pr
   const u = (x: number) => `${(x * 100).toFixed(2)}cqmin`;
 
   // Side buttons, as positions along the long edge (fractions of the frame's long side).
-  const buttons: { edge: "a" | "b"; from: number; len: number }[] = [
-    { edge: "a", from: 0.17, len: 0.04 }, // silent switch
-    { edge: "a", from: 0.25, len: 0.085 }, // volume up
-    { edge: "a", from: 0.355, len: 0.085 }, // volume down
-    { edge: "b", from: 0.27, len: 0.13 }, // side button
-  ];
+  const buttons: { edge: "a" | "b"; from: number; len: number }[] =
+    style === "android"
+      ? [
+          { edge: "b", from: 0.2, len: 0.13 }, // volume
+          { edge: "b", from: 0.37, len: 0.07 }, // power
+        ]
+      : [
+          { edge: "a", from: 0.17, len: 0.04 }, // silent switch
+          { edge: "a", from: 0.25, len: 0.085 }, // volume up
+          { edge: "a", from: 0.355, len: 0.085 }, // volume down
+          { edge: "b", from: 0.27, len: 0.13 }, // side button
+        ];
   // In landscape the phone is turned to the left: its top (cut-out) is on the left,
   // its left edge (volume) at the bottom, its right edge (side button) on top.
   const buttonStyle = (b: (typeof buttons)[number]): CSSProperties => {
@@ -60,7 +68,8 @@ export function PhoneFrame({ width, height, style = "notch", fit, children }: Pr
   };
 
   const cutout = (): CSSProperties | null => {
-    if (style === "home") return null;
+    // The camera hole is not in the same place on every Android phone: none is drawn over the picture.
+    if (style === "home" || style === "android") return null;
     if (style === "notch") {
       const w = 0.5, h = 0.075;
       return portrait

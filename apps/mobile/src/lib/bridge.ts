@@ -385,7 +385,7 @@ class Bridge {
   webcamUrl(): string | null {
     const remote = getPrefs().remoteUrl;
     if (!this.pairing || !remote) return null;
-    return `${remote.replace(/\/$/, "")}/pair?token=${encodeURIComponent(this.pairing.token)}&next=${encodeURIComponent("#/camera")}`;
+    return `${remote.replace(/\/$/, "")}/pair?token=${encodeURIComponent(this.pairing.token)}&next=${encodeURIComponent("cam.html")}`;
   }
 
   /** Link for the iOS "Open on PC" shortcut (share sheet): POST a URL there. */

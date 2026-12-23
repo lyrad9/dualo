@@ -115,7 +115,14 @@ function ensureInput(): ChildProcess {
   return input;
 }
 
+/** The helper weighs 70 MB: it leaves once nobody pilots the PC or copies anything for a while. */
+let inputUsed = 0;
+setInterval(() => {
+  if (input && !viewers.size && Date.now() - inputUsed > 60_000) input.kill();
+}, 30_000).unref();
+
 export function sendInput(line: string): void {
+  inputUsed = Date.now();
   ensureInput().stdin?.write(line + "\n");
 }
 
@@ -684,9 +691,9 @@ export function stopRemote(): void {
 }
 
 // Warm up (on Windows, PowerShell compiles input.ps1's C# on first start, ~2 s): the first
-// remote session then shows the screen almost at once.
-setTimeout(() => {
-  if (loadConfig().remoteControl === false || !features.remote) return;
+// remote session then shows the screen almost at once. Called when a phone arrives, not before.
+export function warmRemote(): void {
+  if (input || loadConfig().remoteControl === false || !features.remote) return;
   void loadScreens();
   void pickEncoder();
-}, 3000).unref();
+}

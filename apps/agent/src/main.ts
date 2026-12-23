@@ -21,22 +21,23 @@ import { recycle, renameEntry } from "./actions.ts";
 import {
   ask, currentPhone, forgetPhoneCache, phoneStat, handleUpgrade, isPhoneOnline, withPhone, outboxClear, outboxPath, outboxPrepare, phoneStatus, phoneThumb, pullToCache, servePhoneFile,
 } from "./phone.ts";
-import { expoLink, metroHost, metroState, startMetro, stopMetro } from "./metro.ts";
-import { handleRemoteUpgrade, listScreens, remoteStatus, renameScreen, stopRemote } from "./remote.ts";
+import { expoLink, metroState, openMetroGate, prepareMetro, setMetroHost, stopMetro } from "./metro.ts";
+import { handleRemoteUpgrade, listScreens, remoteStatus, renameScreen, stopRemote, warmRemote } from "./remote.ts";
 import { firewallAllow, firewallMissing } from "./firewall.ts";
 import { deleteAction, listActions, runAction, saveAction } from "./quickactions.ts";
 import { pcRinging, ringPhone, stopPc } from "./ring.ts";
 import { dynamicLock, openUrl, setDynamicLock, typeText } from "./pcinput.ts";
 import { handleLaserUpgrade, stopLaser } from "./laser.ts";
-import { cameraStatus, handleCameraUpgrade, latestFrame } from "./camera.ts";
+import { cameraStatus, handleCameraUpgrade, latestFrame, startCamera, stopCamera } from "./camera.ts";
 import { installWebcam, startWebcam, stopWebcam, webcamStatus } from "./webcam.ts";
 import { setRemoteAccess, startTunnel, stopTunnel, tunnelStatus, tunnelUrl } from "./tunnel.ts";
 import { ancsApps, ancsStatus, setAncsApp, setAncsEnabled, startAncs, stopAncs } from "./ancs.ts";
 import { playerAction, playerState, stopPlayer, THUMB_FILE } from "./player.ts";
 import { clearHistory, getTransfer, record, search } from "./history.ts";
 import { clipboardState, clipFile, offerFile, receiveFromPhone, refreshPcClipboard, startClipboard } from "./clipboard.ts";
-import { broadcast } from "./phone.ts";
+import { broadcast, onPhoneChange } from "./phone.ts";
 import "./backup.ts";
+import { androidStatus, shutAndroid, startAndroid, startPairing, stopAndroid, stopPairing } from "./android.ts";
 import { airplayStatus, ensureReceiver, handleAirplayUpgrade, startRecording, stopReceiver, stopRecording } from "./airplay.ts";
 import {
   AGENT_DIR, autostartEnabled, listDrives, listSubdirs, openInBrowser, setAutostart, startTray, stopTray,
@@ -341,9 +342,30 @@ const routes: Record<string, Handler> = {
     }
   }),
 
+  // ----- Android screen on the PC (scrcpy) -----
+  "GET /api/android": localOnly((_req, res) => sendJson(res, 200, androidStatus())),
+  "POST /api/android/start": localOnly(async (req, res) => {
+    const { serial } = await readJson<{ serial?: string }>(req);
+    await startAndroid(serial ? String(serial) : undefined).catch((e: Error) => {
+      throw new HttpError(409, e.message);
+    });
+    sendJson(res, 200, androidStatus());
+  }),
+  "POST /api/android/stop": localOnly((_req, res) => {
+    stopAndroid();
+    sendJson(res, 200, androidStatus());
+  }),
+  "POST /api/android/pair": localOnly(async (req, res) => {
+    const { on } = await readJson<{ on: boolean }>(req);
+    if (!on) stopPairing();
+    const code = on ? startPairing() : "";
+    sendJson(res, 200, { qr: code ? await QRCode.toString(code, { type: "svg", margin: 0, errorCorrectionLevel: "M" }) : "" });
+  }),
+
   // ----- PC only -----
   "GET /api/pairing": localOnly(async (_req, res) => {
     await networkReady;
+    prepareMetro();
     const { code, expires } = pairingCode();
     const urls = pairingUrls(code);
     const ip = lanAddresses()[0];
@@ -572,6 +594,17 @@ const routes: Record<string, Handler> = {
     sendJson(res, 200, setDynamicLock(Boolean(enabled)));
   }),
   "GET /api/camera": (_req, res) => sendJson(res, 200, { ...cameraStatus(), webcam: webcamStatus() }),
+  /** A phone starts filming (cam.html): its WebRTC offer, answered at once. */
+  "POST /api/camera/offer": async (req, res, url) => {
+    const { sdp, facing } = await readJson<{ sdp: string; facing?: string }>(req);
+    if (typeof sdp !== "string" || !sdp.startsWith("v=0")) throw new HttpError(400, "Offre invalide");
+    if (!(await hasFfmpeg())) throw new HttpError(503, "Il manque ffmpeg sur le PC : ouvre Dualo sur le PC, puis Réglages › Composants, et installe « Écran du PC et vidéos ».");
+    sendJson(res, 200, await startCamera(sdp, deviceOf(req, url)?.name ?? "Téléphone", facing === "user" ? "user" : "environment"));
+  },
+  "POST /api/camera/stop": async (req, res) => {
+    stopCamera(String((await readJson<{ id: string }>(req)).id));
+    sendJson(res, 200, { ok: true });
+  },
   /** For the "Dualo" webcam (asked by Windows' camera service, on this PC only): latest JPEG. */
   "GET /api/camera/frame": localOnly((_req, res) => {
     const jpeg = latestFrame();
@@ -690,6 +723,7 @@ const routes: Record<string, Handler> = {
     }
   }),
 
+  "GET /api/busy": localOnly((_req, res) => sendJson(res, 200, { busy: answering > 1 })),
   "POST /api/quit": localOnly((_req, res) => {
     sendJson(res, 200, { ok: true });
     setTimeout(shutdown, 100);
@@ -712,7 +746,11 @@ async function serveStatic(req: IncomingMessage, res: ServerResponse, url: URL):
   return serveFile(req, res, join(PUBLIC, "index.html"), { cache: "no-cache", type: "text/html; charset=utf-8" });
 }
 
+/** Requests being answered: the app does not free its closed window while a file is still going through. */
+let answering = 0;
 const server = createServer(async (req, res) => {
+  answering++;
+  res.once("close", () => answering--);
   const url = new URL(req.url ?? "/", "http://dualo.local");
   try {
     // Pairing link from the QR code: store the secret in a long-lived cookie.
@@ -727,7 +765,7 @@ const server = createServer(async (req, res) => {
         // A paired app opening its web view (or the phone's browser): log it in with the device's
         // secret, then go to the page asked for (?next=#/camera…).
         const next = url.searchParams.get("next") ?? "";
-        headers.location = /^#\/[a-z]+$/.test(next) ? `/${next}` : "/";
+        headers.location = /^(#\/[a-z]+|cam\.html)$/.test(next) ? `/${next}` : "/";
         headers["set-cookie"] = cookie(t);
       } else {
         headers.location = "/#/unpaired";
@@ -790,6 +828,7 @@ function shutdown(): void {
   stopTunnel();
   stopAncs();
   stopReceiver();
+  void shutAndroid();
   stopPlayer();
   stopMetro();
   stopAllTranscodes();
@@ -819,6 +858,13 @@ server.on("error", async (err: NodeJS.ErrnoException) => {
 });
 
 startClipboard();
+// A phone is here: get the remote control ready, so that it opens at once.
+let phonesHere = 0;
+onPhoneChange(() => {
+  const n = phoneStatus().phones?.length ?? 0;
+  if (n > phonesHere) warmRemote();
+  phonesHere = n;
+});
 startAncs();
 startWebcam();
 server.listen(cfg.port, "0.0.0.0", () => {
@@ -831,17 +877,12 @@ server.listen(cfg.port, "0.0.0.0", () => {
   if (!args.has("--no-tray")) startTray(cfg.port, firstRun);
   startTunnel(server);
   if (!args.has("--no-metro")) {
-    networkReady.then(() => startMetro(lanAddresses()[0]));
-    // At Windows startup the Wi-Fi often connects after Dualo: look again every 20 s, and restart
-    // Metro on the new address when it changes (otherwise Expo Go gets an unreachable address).
+    networkReady.then(() => openMetroGate(lanAddresses()[0]));
+    // At Windows startup the Wi-Fi often connects after Dualo: look again every 20 s, so that
+    // Expo Go is always given the address the PC has now.
     setInterval(async () => {
       await detectRoutedAddresses();
-      const ip = lanAddresses()[0];
-      if (ip && ip !== metroHost()) {
-        console.log(`[metro] adresse du PC : ${metroHost() ?? "aucune"} → ${ip}, redémarrage de Metro`);
-        stopMetro();
-        setTimeout(() => startMetro(ip), 3000);
-      }
+      setMetroHost(lanAddresses()[0]);
     }, 20_000).unref();
   }
   if (!args.has("--autostart") && !args.has("--no-open")) openInBrowser(`http://localhost:${cfg.port}${firstRun ? "/#/pair" : ""}`);
