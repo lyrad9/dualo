@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm xvfb openbox x11-xserver-utils \
             cmake libunwind-dev libssl-dev libdbus-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav dbus libnotify-bin
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav dbus libnotify-bin dunst
       - name: ffmpeg déjà compilé
         if: runner.os == 'macOS'
         uses: actions/cache@v4
@@ -67,13 +67,18 @@ jobs:
         run: npm run build
         env:
           NO_STRIP: "true"
-      # The kernel of the test machine may refuse the module: the webcam is then not tried.
+      # Ubuntu 22.04's own package does not follow the kernel of the test machine: the module comes from its
+      # sources. If it still refuses, the webcam is not tried.
       - name: Webcam virtuelle (Linux)
         if: runner.os == 'Linux'
         continue-on-error: true
         run: |
-          sudo apt-get install -y "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" v4l2loopback-dkms
-          sudo modprobe v4l2loopback video_nr=42 card_label=Dualo exclusive_caps=1
+          sudo apt-get install -y "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
+          git init -q /tmp/loopback && cd /tmp/loopback
+          git fetch -q --depth 1 https://github.com/umlaeute/v4l2loopback.git 0f9ee86760b7f2bea174b7e3e7a1d38845da0ab4 && git checkout -q FETCH_HEAD
+          make v4l2loopback.ko
+          sudo modprobe videodev
+          sudo insmod v4l2loopback.ko video_nr=42 card_label=Dualo exclusive_caps=1
           sudo chmod 666 /dev/video42
           echo "DUALO_SMOKE_WEBCAM=1" >> "$GITHUB_ENV"
       - name: Essayer (Linux)
@@ -81,7 +86,7 @@ jobs:
         run: |
           mkdir unpacked && dpkg-deb -x apps/desktop/src-tauri/target/release/bundle/deb/*.deb unpacked
           res="$(dirname "$(dirname "$(find unpacked -path '*/node/node' -type f)")")"
-          DUALO_SMOKE_NOTIFY=1 xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- bash -c 'openbox & sleep 1; node apps/desktop/scripts/smoke.mjs "$0"' "$res"
+          DUALO_SMOKE_NOTIFY=1 xvfb-run -a -s "-screen 0 1280x720x24" dbus-run-session -- bash -c 'openbox & dunst & sleep 1; node apps/desktop/scripts/smoke.mjs "$0"' "$res"
       - name: Essayer (macOS)
         if: runner.os == 'macOS'
         env:
