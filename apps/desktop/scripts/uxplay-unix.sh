@@ -5,6 +5,8 @@
 # Run by prepare.mjs when src-tauri/uxplay/bin/uxplay is missing.
 set -euo pipefail
 UXPLAY=fbd040e70e754e01fa7e6df810fecd08b6484ada
+PLIST=2.6.0
+PLIST_SHA256=67be9ee3169366589c92dc7c22809b90f51911dd9de22520c39c9a64fb047c9c
 GST=1.28.10
 GST_SHA256=aefcfc170d13fdefc88823bfd0705da5e6cf7d9e99fd4c6f97145777aa3a67b9
 GST_DEVEL_SHA256=1ba986f922cf2c939b4cf43492f683cb787c4aa8ef52b43b6239c6f6dc5c6a40
@@ -21,9 +23,12 @@ cp "$work/src/LICENSE" "$out/LICENSE-UxPlay.txt"
 
 if [ "$(uname)" = Linux ]; then
   # libplist changed its name between distributions: it is put inside the program.
-  plist="$(find /usr/lib /usr/lib64 -name libplist-2.0.a 2>/dev/null | head -1 || true)"
-  [ -n "$plist" ] || { echo "libplist-2.0.a introuvable (paquet libplist-dev)" >&2; exit 1; }
-  cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DNO_MARCH_NATIVE=ON -DNO_X11_DEPS=ON -DLIBPLIST="$plist"
+  curl -fsSL --retry 3 "https://github.com/libimobiledevice/libplist/releases/download/$PLIST/libplist-$PLIST.tar.bz2" -o "$work/plist.tar.bz2"
+  echo "$PLIST_SHA256  $work/plist.tar.bz2" | sha256sum -c -
+  tar -xjf "$work/plist.tar.bz2" -C "$work"
+  (cd "$work/libplist-$PLIST" && ./configure -q --prefix="$work/plist" --disable-shared --enable-static --with-pic --without-cython && make -s -j"$(nproc)" && make -s install) > "$work/plist.log" 2>&1 || { tail -40 "$work/plist.log" >&2; exit 1; }
+  export PKG_CONFIG_PATH="$work/plist/lib/pkgconfig"
+  cmake -S "$work/src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release -DNO_MARCH_NATIVE=ON -DNO_X11_DEPS=ON -DLIBPLIST="$work/plist/lib/libplist-2.0.a"
   cmake --build "$work/build" -j"$(nproc)"
   strip "$work/build/uxplay"
   if ldd "$work/build/uxplay" | grep -E "libplist|not found"; then echo "UxPlay dépend d'une bibliothèque de trop" >&2; exit 1; fi
@@ -32,6 +37,8 @@ if [ "$(uname)" = Linux ]; then
 else
   export MACOSX_DEPLOYMENT_TARGET=13.5
   arch="$(uname -m)"
+  # Homebrew keeps openssl out of the compiler's usual folders.
+  export CPATH="$(brew --prefix openssl@3)/include"
   fw=/Library/Frameworks/GStreamer.framework/Versions/1.0
   if [ ! -f "$fw/lib/pkgconfig/gstreamer-1.0.pc" ]; then
     while read -r pkg sha; do
