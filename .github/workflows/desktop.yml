@@ -34,7 +34,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm xvfb openbox x11-xserver-utils \
-            cmake libunwind-dev libplist-dev libssl-dev libdbus-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            cmake libunwind-dev libssl-dev libdbus-1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav dbus libnotify-bin
       - name: ffmpeg déjà compilé
         if: runner.os == 'macOS'
@@ -53,6 +53,11 @@ jobs:
           brew install libplist openssl@3
           command -v pkg-config || brew install pkgconf
           command -v cmake || brew install cmake
+      # First, because it is what breaks most often.
+      - name: UxPlay
+        run: |
+          bash apps/desktop/scripts/uxplay-unix.sh
+          apps/desktop/src-tauri/uxplay/bin/uxplay -h | grep -- -vrtp
       - run: npm ci
       - run: npm run typecheck
       - run: npm ci
