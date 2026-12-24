@@ -25,21 +25,41 @@ Recompiler l'app (Rust et les Build Tools C++ de Microsoft doivent être install
 npm run desktop:build
 ```
 
-## App macOS et Linux (en préparation)
+## App macOS et Linux (bêta)
 
-Même app, même interface. Ce qui passe par PowerShell sous Windows est fait par `dualo-helper` (`apps/helper`, en Rust), qui parle le même protocole.
+Même app, même interface. Ce qui passe par PowerShell sous Windows est fait par `dualo-helper` (`apps/helper`, en Rust), qui parle le même protocole. « Bêta » : ces versions sont construites et essayées par des robots, pas encore par beaucoup de vraies personnes.
 
 | | macOS 13.5+ | Linux |
 | :-- | :-- | :-- |
-| Fichiers, vidéos, historique, tunnel | oui | oui |
+| Fichiers, vidéos, historique, accès hors domicile | oui | oui |
 | Pilotage (écran, souris, clavier) | oui, après autorisation | session X11 seulement |
 | Presse-papiers, commandes, sonnerie | oui | oui |
 | Télécommande | Spotify et Musique ; touches multimédia pour le reste | via `playerctl` et `pactl` |
+| Écran de l'iPhone (AirPlay) | oui | oui, avec GStreamer |
+| Écran d'un Android | oui | oui |
+| Webcam « Dualo » dans Meet, Teams, Zoom | non | oui, avec `v4l2loopback` |
+| Notifications de l'ordinateur sur le téléphone | non | oui |
 | Pointeur laser | non | oui (X11) |
-| Webcam, second écran, AirPlay, notifications du système | non | non |
+| Second écran, notifications de l'iPhone par Bluetooth, verrouillage quand le téléphone s'éloigne | non | non |
 
 - **Mac** : au premier pilotage, macOS demande deux autorisations (Réglages Système › Confidentialité et sécurité › « Enregistrement de l'écran » et « Accessibilité »). Active Dualo, puis relance-le. L'app n'est pas signée par un compte développeur Apple : à la première ouverture, il faut aussi l'autoriser en bas de « Confidentialité et sécurité ».
-- **Linux** : avec Wayland, tout marche sauf le pilotage. Choisis une session « Xorg » sur l'écran de connexion.
+- **Linux, pilotage** : avec Wayland, tout marche sauf le pilotage et le pointeur laser. Choisis une session « Xorg » sur l'écran de connexion.
+- **Linux, écran de l'iPhone** : il faut GStreamer (`gstreamer1.0-plugins-good`, `gstreamer1.0-plugins-bad`, `gstreamer1.0-libav`), proposé avec le paquet deb ou rpm.
+- **Linux, webcam** : le bouton de la page Webcam installe `v4l2loopback` (mot de passe demandé une fois). Avec le démarrage sécurisé (Secure Boot), Linux peut demander d'approuver une clé au redémarrage. Si une autre caméra virtuelle s'en sert déjà (OBS), Dualo n'y touche pas.
+- **Linux, écran d'un Android par câble** : si le téléphone reste « hors ligne », il manque les règles USB (paquet `android-sdk-platform-tools-common` sur Ubuntu et Debian). Par Wi-Fi, il n'y a rien à ajouter.
+
+### Ce qui n'est pas faisable, et ce qui l'empêche
+
+| Fonction | Système | Ce qui bloque | Ce qui la débloquerait |
+| :-- | :-- | :-- | :-- |
+| Notifications de l'ordinateur | macOS | Apple ne donne à une app aucun moyen officiel de lire les notifications des autres. | Rien à ce jour. |
+| Webcam « Dualo » | macOS | Une caméra virtuelle est une « extension système » : macOS n'accepte que celles signées par un compte développeur Apple. | Le compte Apple (99 $ par an), puis l'extension à écrire. |
+| Ouverture sans avertissement | macOS | Il faut une app signée et vérifiée par Apple. | Le même compte Apple. |
+| Second écran | macOS | Pas de moyen officiel de créer un écran virtuel : seulement une fonction cachée, qui peut casser à chaque mise à jour. | Une fonction officielle d'Apple. |
+| Second écran | Linux | La méthode change selon le bureau (GNOME, KDE…) et le pilote graphique. | Un travail séparé pour chaque bureau. |
+| Pilotage et pointeur laser | Linux avec Wayland | Wayland interdit à une app de filmer l'écran et de bouger la souris. Il faut passer par le portail du système (PipeWire), pas encore écrit dans Dualo. | Faisable : chantier à part. |
+| Pointeur laser | macOS | Rien ne l'empêche : pas encore écrit. | Faisable. |
+| Notifications de l'iPhone, verrouillage quand le téléphone s'éloigne | macOS, Linux | Le code Bluetooth de Dualo est propre à Windows. Pas encore étudié sur les autres systèmes. | À étudier. |
 
 Construire : `npm install` à la racine et dans `apps/desktop`, puis `npm run desktop:build` sur le système visé. Sur GitHub, le workflow « Apps macOS et Linux » (`.github/workflows/desktop.yml`) les construit, les essaie, et garde les paquets avec l'exécution.
 
