@@ -52,7 +52,7 @@ if (!WIN) {
   const b64 = (s, e = "utf8") => Buffer.from(s, e).toString("base64");
   const r = await run(join(root, "helper", "dualo-helper"), ["input"], `screens\nperm\nabsv 120 90\npos\nclipset ${b64(text)}\nclipread ${b64(home)}\n`);
   check("programme natif", /^ready/m.test(r.out) && /^screens \[\{/m.test(r.out), r.out.split("\n").slice(0, 6).join(" | "));
-  check("presse-papiers", r.out.includes("clipset ok") && r.out.includes(text));
+  check("presse-papiers", r.out.includes("clipset ok") && r.out.includes(b64(text)));
   if (process.platform === "linux") check("souris", /^pos 120 90 /m.test(r.out));
 }
 
