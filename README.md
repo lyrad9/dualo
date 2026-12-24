@@ -11,8 +11,8 @@ Sans compte, sans serveur : tout passe par ton Wi-Fi.
 
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2e5bff?style=flat-square)](LICENSE)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0b1020?style=flat-square&logo=windows&logoColor=white)](https://github.com/lyrad9/dualo/releases/latest)
-![macOS](https://img.shields.io/badge/macOS-bient%C3%B4t-0b1020?style=flat-square&logo=apple&logoColor=white)
-![Linux](https://img.shields.io/badge/Linux-bient%C3%B4t-0b1020?style=flat-square&logo=linux&logoColor=white)
+![macOS](https://img.shields.io/badge/macOS-b%C3%AAta-0b1020?style=flat-square&logo=apple&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-b%C3%AAta-0b1020?style=flat-square&logo=linux&logoColor=white)
 
 [Site](https://dualo.lyrad.dev) · [Télécharger](https://dualo.lyrad.dev/telecharger) · [Guide complet](docs/GUIDE.md) · [Signaler un problème](https://github.com/lyrad9/dualo/issues)
 
@@ -84,13 +84,13 @@ Pas de compte à créer, pas de serveur au milieu, pas d'abonnement. Les deux ap
 | :-- | :-- | :-- |
 | **Windows** 10 et 11 (64 bits) | [Dernière version](https://github.com/lyrad9/dualo/releases/latest) | Disponible |
 | **iPhone et Android** | Dans le navigateur, sans app : ouvre l'adresse du PC et tape le code | Disponible |
-| **macOS** 13.5 et plus (puce Apple ou Intel) | À compiler depuis les sources | En préparation |
-| **Linux** (deb, rpm, AppImage) | À compiler depuis les sources | En préparation |
+| **macOS** 13.5 et plus (puce Apple ou Intel) | [Page des versions](https://github.com/lyrad9/dualo/releases) | Bêta |
+| **Linux** (deb, rpm, AppImage) | [Page des versions](https://github.com/lyrad9/dualo/releases) | Bêta |
 | **App Android** | Google Play | Bientôt |
 | **Version web** (fichiers seulement) | Sans rien installer | [dualo.lyrad.dev/web](https://dualo.lyrad.dev/web) |
 
 > [!NOTE]
-> Sur macOS et Linux, la webcam, le second écran, l'écran de l'iPhone (AirPlay) et les notifications du système n'existent pas encore. Sous Linux, le pilotage demande une session X11 (pas Wayland). Sur Mac, il faut autoriser Dualo dans Réglages Système › Confidentialité et sécurité.
+> macOS et Linux sont en bêta. Le second écran n'y existe pas encore, ni la webcam et les notifications de l'ordinateur sur macOS ([pourquoi](docs/GUIDE.md#ce-qui-nest-pas-faisable-et-ce-qui-lempêche)). Sous Linux, le pilotage demande une session X11 (pas Wayland). Sur Mac, il faut autoriser Dualo dans Réglages Système › Confidentialité et sécurité.
 
 La webcam demande Windows 11. Les vidéos, les aperçus et le pilotage utilisent [ffmpeg](https://ffmpeg.org), livré avec l'app. Sous Windows, au premier lancement, Dualo te montre ses composants et à quoi ils servent : ceux que ton PC a déjà sont détectés, et tu décoches ceux dont tu n'as pas besoin.
 
