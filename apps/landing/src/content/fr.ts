@@ -1,13 +1,14 @@
+import { FEATURES, featureHref } from "./features";
 import type { Dict } from "./types";
 
 export const fr: Dict = {
   lang: "fr",
   meta: {
-    title: "Dualo · Tout ton PC depuis ton téléphone",
+    title: "Dualo : jongle entre ton PC et ton téléphone",
     description:
-      "Pilote ton ordinateur depuis ton téléphone : écran en direct, souris, clavier, fichiers, webcam. Tout passe par ton Wi-Fi.",
+      "Contrôle ton PC depuis ton téléphone, transfère tes fichiers sans câble et sers-toi du téléphone comme webcam. Android et iPhone, sans compte.",
   },
-  nav: { features: "Fonctionnalités", iphone: "iPhone", faq: "FAQ", download: "Télécharger", github: "GitHub", githubLabel: "Voir Dualo sur GitHub", other: "EN", otherHref: "/en", otherLabel: "English" },
+  nav: { menu: "Menu principal", features: "Fonctionnalités", how: "Comment ça marche", compare: "Comparer", download: "Télécharger", github: "GitHub", githubLabel: "Voir Dualo sur GitHub", other: "EN", otherHref: "/en", otherLabel: "English" },
   download: {
     windows: "Télécharger pour Windows",
     playTop: "Disponible sur",
@@ -17,11 +18,11 @@ export const fr: Dict = {
     reqWebcam: "Webcam : Windows 11",
     get: "Télécharger",
     web: "Version web",
-    webNote: "Version web : bientôt, pour tes fichiers, sans rien installer.",
+    webNote: "Version web : pour tes fichiers, sans rien installer.",
     href: "/telecharger",
   },
   dl: {
-    meta: { title: "Télécharger Dualo", description: "Dualo pour Windows. Bientôt sur macOS, Linux et Android, et dans ton navigateur sans rien installer." },
+    meta: { title: "Télécharger Dualo pour Windows", description: "Dualo pour Windows. Et pour tes fichiers, la version web marche dans le navigateur, sans rien installer." },
     eyebrow: "Télécharger",
     title: "Dualo sur tous tes appareils.",
     lead: "Installe l'app sur ton ordinateur, puis ouvre son adresse sur ton téléphone. Les autres versions arrivent.",
@@ -34,7 +35,7 @@ export const fr: Dict = {
       { id: "android", name: "Android", detail: "L'app du téléphone, sur Google Play.", cta: "Ouvrir Google Play" },
     ],
     webTitle: "Rien à installer sur l'ordinateur ?",
-    webLead: "Bientôt, tu ouvriras Dualo dans le navigateur pour échanger tes fichiers avec ton téléphone. Pour le reste, il faut l'app.",
+    webLead: "Ouvre Dualo dans le navigateur pour échanger tes fichiers avec ton téléphone. Pour le reste, il faut l'app.",
     webCta: "Ouvrir la version web",
     compareTitle: "Version web ou app ?",
     colWeb: "Version web",
@@ -50,7 +51,7 @@ export const fr: Dict = {
     ],
   },
   hero: {
-    title: "Tout ton PC.\nDepuis ton téléphone.",
+    title: "Jongle entre ton PC\net ton téléphone.",
     lead: "Prends le contrôle de ton PC, échange tes fichiers, sers-toi du téléphone comme webcam. Sans compte, sans serveur.",
     hintDrag: "Glisse sur le téléphone",
     hintTap: "Touche pour cliquer",
@@ -102,7 +103,7 @@ export const fr: Dict = {
       lead: "Parcours les dossiers du PC depuis ton téléphone. Lis les vidéos, ouvre les photos, envoie et récupère dans les deux sens.",
       tabs: [
         { key: "browse", label: "Parcourir", caption: "Seulement les dossiers que tu as choisi de partager." },
-        { key: "play", label: "Vidéos", caption: "MP4 et MOV directement, MKV et AVI convertis à la volée." },
+        { key: "play", label: "Vidéos", caption: "" },
         { key: "send", label: "Envoyer", caption: "Tes photos partent du téléphone et arrivent sur le PC, avec une notification." },
       ],
       points: [
@@ -144,13 +145,27 @@ export const fr: Dict = {
       ],
     },
     {
+      id: "mirror",
+      eyebrow: "Recopie de l'écran",
+      title: "L'écran du téléphone\nsur ton PC.",
+      lead: "Montre une app, une photo ou un jeu en grand. L'écran du téléphone s'affiche en direct dans Dualo, sur Windows.",
+      tabs: [
+        { key: "android", label: "Android", caption: "Par câble ou par Wi-Fi. Tu autorises le PC une seule fois, Dualo te guide." },
+        { key: "iphone", label: "iPhone", caption: "Centre de contrôle, Recopie de l'écran, puis Dualo. Rien à installer." },
+      ],
+      points: [
+        { b: "Capture et filme.", t: "Une image ou une vidéo de l'écran, enregistrée sur le PC en un clic." },
+        { b: "Dans tous les sens.", t: "Tu tournes le téléphone, l'image tourne avec lui." },
+        { b: "En grand.", t: "Le plein écran, pour montrer à toute la pièce." },
+      ],
+    },
+    {
       id: "webcam",
       eyebrow: "Webcam",
       title: "La caméra du téléphone\ndevient la webcam du PC.",
       lead: "Sur Windows 11, ton téléphone devient la webcam « Dualo ». Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
       tabs: [
         { key: "call", label: "En visio", caption: "Choisis « Dualo » dans la liste des caméras." },
-        { key: "phone", label: "Sur le téléphone", caption: "Tu vois ce que le PC reçoit, et tu passes à la caméra arrière quand tu veux." },
       ],
       points: [
         { b: "Une vraie caméra.", t: "Visible par toutes les apps, pas seulement par le navigateur." },
@@ -210,31 +225,59 @@ export const fr: Dict = {
       { icon: "globe", title: "Hors de chez toi", text: "Ton téléphone retrouve ton PC, même loin de ton Wi-Fi.", shot: "away", wide: true },
     ],
   },
-  iphone: {
-    eyebrow: "iPhone",
-    title: "Sur iPhone sans app.",
-    lead: "Pas besoin d'installer quoi que ce soit : Safari suffit pour parcourir le PC et le piloter.",
-    stepsTitle: "En trois étapes",
-    steps: [
-      { b: "Ouvre l'adresse du PC", t: "dans Safari. Dualo l'affiche sur le PC." },
-      { b: "Tape le code à 6 chiffres", t: "puis autorise l'iPhone sur le PC." },
-      { b: "Partager › Sur l'écran d'accueil", t: "pour l'ouvrir comme une app." },
+  deck: {
+    deck: "présentation", slide: "Diapositive", prev: "Diapositive précédente", next: "Diapositive suivante", comma: ",", quarter: "T",
+    eyebrow: "Bilan 2026",
+    title: "Une année\nà deux chiffres.",
+    lead: "Trois nouveaux marchés, une équipe qui a doublé et des clients qui restent.",
+    stats: [{ k: "+38 %", v: "chiffre d'affaires" }, { k: "12", v: "pays" }, { k: "96 %", v: "clients fidèles" }],
+    growth: "Chaque trimestre bat le précédent.",
+    growthLead: "Chiffre d'affaires par trimestre, 2026",
+    team: "Une équipe,\ndouze pays.",
+    teamLead: "On a doublé cette année, sans changer notre façon de travailler.",
+    end: "Merci.",
+    endLead: "Des questions ?",
+  },
+  how: {
+    eyebrow: "Comment ça marche ?",
+    title: "Un code, et c'est relié.",
+    lead: "Installe Dualo sur ton PC, scanne le code avec ton téléphone, et c'est parti. Choisis ton téléphone.",
+    choose: "Ton téléphone",
+    play: "Lire la vidéo",
+    pause: "Mettre en pause",
+    phones: [
+      {
+        id: "android",
+        name: "Android",
+        how: "Avec l'app",
+        steps: [
+          { b: "Scanne le code", t: "affiché par Dualo sur ton PC, depuis l'app." },
+          { b: "Autorise ton téléphone", t: "sur le PC, une seule fois." },
+          { b: "Prends la main", t: "sur l'écran, les fichiers et la musique du PC." },
+        ],
+        note: "L'app Android arrive bientôt sur Google Play. En attendant, Chrome suffit.",
+        video: "Relier un téléphone Android au PC avec l'app Dualo",
+      },
+      {
+        id: "iphone",
+        name: "iPhone",
+        how: "Dans Safari",
+        steps: [
+          { b: "Scanne le code", t: "avec l'appareil photo : Dualo s'ouvre dans Safari." },
+          { b: "Autorise ton iPhone", t: "sur le PC, une seule fois." },
+          { b: "Garde-le sous la main", t: "avec Partager, puis Sur l'écran d'accueil." },
+        ],
+        note: "Rien à installer sur l'iPhone. Seule sa galerie reste invisible pour le PC.",
+        video: "Relier un iPhone au PC dans Safari",
+      },
     ],
-    plusTitle: "Ce que l'iPhone a en plus",
-    plus: [
-      { b: "L'écran de l'iPhone sur le PC.", t: "Recopie de l'écran › Dualo, depuis le Centre de contrôle (AirPlay)." },
-      { b: "Ses notifications sur le PC.", t: "Par Bluetooth, comme une montre connectée." },
-    ],
-    minusTitle: "Ce qui manque sans app",
-    minus: "Le PC ne voit pas la galerie de l'iPhone. Tout le reste marche dans Safari.",
-    shotAlt: "Dualo sur le PC, avec la section iPhone",
   },
   faq: {
     title: "Questions fréquentes",
     lead: "Ce qu'on nous demande le plus souvent. Une autre question ? Écris-nous.",
     contact: "Poser une question",
     items: [
-      { q: "Faut-il installer quelque chose sur l'ordinateur ?", a: "Oui, l'app Dualo. Une version web arrive bientôt : elle suffira pour échanger des fichiers, dans le navigateur. Pour piloter l'ordinateur, la webcam ou les commandes, il faudra toujours l'app." },
+      { q: "Faut-il installer quelque chose sur l'ordinateur ?", a: "Pas pour les fichiers : la version web suffit, dans le navigateur. Pour piloter l'ordinateur, la webcam ou les commandes, il faut l'app Dualo." },
       { q: "Dualo marche-t-il sur Mac et Linux ?", a: "Bientôt. Les apps pour Mac et Linux sont en préparation, avec les fichiers, le pilotage, les commandes et le presse-papiers. La webcam et le second écran restent sur Windows pour l'instant." },
       { q: "Faut-il Internet ?", a: "Non. Le téléphone et le PC doivent être sur le même Wi-Fi, c'est tout. Internet ne sert que si tu ouvres l'accès hors de chez toi." },
       { q: "Mes fichiers passent-ils par un serveur ?", a: "Non. Ils vont directement du PC au téléphone sur ton réseau. Seul l'accès hors de chez toi passe par un tunnel chiffré, et seulement si tu l'ouvres." },
@@ -247,31 +290,33 @@ export const fr: Dict = {
     tagline: "Ton ordinateur et ton téléphone, enfin sur la même longueur d'onde.",
     cols: [
       { title: "Produit", links: [
-        { label: "Pilotage", href: "/#features" },
-        { label: "Fichiers", href: "/#files" },
-        { label: "Contrôle à distance", href: "/#remote" },
-        { label: "Webcam", href: "/#webcam" },
-        { label: "Sur iPhone", href: "/#iphone" },
+        ...FEATURES.fr.map((f) => ({ label: f.name, href: featureHref("fr", f.id) })),
       ] },
       { title: "Télécharger", links: [
         { label: "Windows", href: "/telecharger" },
         { label: "macOS", href: "/telecharger", soon: true },
         { label: "Linux", href: "/telecharger", soon: true },
         { label: "Android", href: "/telecharger", soon: true },
-        { label: "Version web", href: "/telecharger", soon: true },
+        { label: "Version web", href: "/web" },
       ] },
       { title: "Ressources", links: [
+        { label: "Comment ça marche", href: "/#comment" },
         { label: "Questions fréquentes", href: "/#faq" },
+        { label: "Comparer", href: "/comparer" },
+        { label: "Dualo ou WhatsApp ?", href: "/comparer/whatsapp" },
+        { label: "Dualo ou LocalSend ?", href: "/comparer/localsend" },
         { label: "Versions et nouveautés", href: "https://github.com/lyrad9/dualo/releases" },
         { label: "GitHub", href: "https://github.com/lyrad9/dualo" },
       ] },
     ],
-    made: "Un projet lyrad.dev",
+    made: "Un projet de",
     rights: "Tous droits réservés.",
     lang: "Langue",
   },
   final: { title: "Ton PC t'attend.", lead: "Installe Dualo sur ton PC, puis sur ton téléphone. Un QR code, et c'est relié." },
   shots: {
+    mirrorIphone: "L'écran d'un iPhone affiché en direct dans Dualo sur l'ordinateur",
+    mirrorAndroid: "L'écran d'un téléphone Android affiché en direct dans Dualo sur l'ordinateur",
     desktop: "Un PC avec Dualo ouvert sur le dossier Images",
     mac: "Un MacBook avec Dualo ouvert sur le dossier Images",
     remote: "Le téléphone affiche l'écran du PC dans Dualo et sert de pavé tactile",
@@ -279,7 +324,7 @@ export const fr: Dict = {
     slides: "Une présentation pilotée depuis le téléphone",
     photos: "Le dossier Images du PC, ouvert dans Dualo sur le téléphone",
     videos: "Le dossier Vidéos du PC dans Dualo sur le téléphone",
-    gallery: "La galerie du téléphone dans Dualo",
+    share: "Envoyer des fichiers au PC depuis Dualo sur le téléphone",
     camera: "Dualo envoie la caméra du téléphone au PC",
     call: "Un appel vidéo sur le PC, avec la caméra Dualo",
     actions: "Les commandes de Dualo",

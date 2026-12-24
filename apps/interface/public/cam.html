@@ -34,7 +34,31 @@ button:focus-visible{outline:3px solid #9db4ff;outline-offset:2px}
 <div id="help"><h1>Ton téléphone devient la webcam du PC</h1><p id="msg">Le téléphone et le PC doivent être sur le même Wi-Fi. Dans Meet, Teams ou Zoom, choisis la caméra « Dualo ».</p></div>
 <div id="bar"><button id="go">Filmer</button><button id="flip">Caméra avant</button></div>
 <script>
-const $=i=>document.getElementById(i),v=$("v"),app=window.ReactNativeWebView,HELP=$("msg").textContent;
+const $=i=>document.getElementById(i),v=$("v"),app=window.ReactNativeWebView,HELP0=$("msg").textContent;
+// Outside home (tunnel address): the picture goes through the tunnel when no direct way exists.
+const AWAY=window.DUALO_AWAY||(/\.trycloudflare\.com$/.test(location.hostname)?`wss://${location.host}/ws/camera?role=send`:"");
+const WHERE=AWAY?"Vérifie ta connexion Internet et que Dualo est ouvert sur le PC":"Vérifie que le téléphone et le PC sont sur le même Wi-Fi";
+const HELP=AWAY?HELP0.replace("Le téléphone et le PC doivent être sur le même Wi-Fi.","Tu passes par Internet : l'image est un peu moins fine que sur le Wi-Fi."):HELP0;$("msg").textContent=HELP;
+// On the same network the app can carry the pictures itself (an https page may not open a plain connection).
+const LINE=!AWAY&&!!app&&!!window.DUALO_LINE,RELAY=!!AWAY||LINE;
+let line=null;
+class AppLine{
+  constructor(){this.readyState=0;line=this;this.post({op:"open"})}
+  post(m){app.postMessage(JSON.stringify({type:"line",...m}))}
+  send(d){
+    if(typeof d==="string")return this.post({op:"send",text:d});
+    let t="";for(let i=0;i<d.length;i+=8192)t+=String.fromCharCode.apply(null,d.subarray(i,i+8192));
+    this.post({op:"send",data:btoa(t)});
+  }
+  close(){if(this.readyState===3)return;this.readyState=3;if(line===this){line=null;this.post({op:"close"})}this.onclose?.({code:1000})}
+}
+window.dualoLine=(what,value)=>{
+  const s=line;if(!s)return;
+  if(what==="open"){s.readyState=1;s.onopen?.()}
+  if(what==="message")s.onmessage?.({data:value});
+  if(what==="close"){line=null;s.readyState=3;s.onclose?.({code:value})}
+};
+let ws=null,relayed=false;
 let on=false,facing="environment",stream=null,pc=null,id="",turn=0,fails=0,retry=0,lock=null;
 
 // The app carries the two messages to the PC itself; a browser asks the address it came from.
@@ -59,20 +83,21 @@ async function camera(){
 
 async function connect(){
   const mine=++turn;clearTimeout(retry);drop();
+  if(relayed)return relay(mine);
   show("wait",fails?"Reconnexion au PC…":"Connexion au PC…");
   try{
     let track=stream?.getVideoTracks()[0];
     if(!track||track.readyState!=="live")track=await camera();
     if(mine!==turn)return;
-    const p=pc=new RTCPeerConnection({iceServers:[]});
+    const p=pc=new RTCPeerConnection({iceServers:AWAY?[{urls:"stun:stun.cloudflare.com:3478"}]:[]});
     const tr=p.addTransceiver(track,{direction:"sendonly",streams:[stream]});
     const all=RTCRtpSender.getCapabilities?.("video")?.codecs||[],h=all.filter(c=>/h264/i.test(c.mimeType));
     if(h.length&&tr.setCodecPreferences)try{tr.setCodecPreferences([...h,...all.filter(c=>/rtx/i.test(c.mimeType))])}catch{}
     p.onconnectionstatechange=()=>{
       if(p!==pc)return;
-      if(p.connectionState==="connected"){fails=0;show("live","En direct vers le PC")}
-      if(p.connectionState==="disconnected")show("wait","Wi-Fi coupé, un instant…");
-      if(p.connectionState==="failed")again();
+      if(p.connectionState==="connected"){fails=0;show("live","En direct vers le PC");if(RELAY)watch(p)}
+      if(p.connectionState==="disconnected")show("wait",AWAY?"Connexion coupée, un instant…":"Wi-Fi coupé, un instant…");if(RELAY&&p.connectionState==="disconnected")setTimeout(()=>p===pc&&p.connectionState==="disconnected"&&other(),2000);
+      if(p.connectionState==="failed")other();
     };
     await p.setLocalDescription(await p.createOffer());
     if(p.iceGatheringState!=="complete")await new Promise(r=>{const t=setTimeout(r,1500);p.addEventListener("icegatheringstatechange",()=>{if(p.iceGatheringState==="complete"){clearTimeout(t);r()}})});
@@ -84,7 +109,7 @@ async function connect(){
       const s=tr.sender.getParameters();
       if(s.encodings?.length){s.encodings[0].maxBitrate=4e6;s.encodings[0].maxFramerate=30;s.degradationPreference="maintain-framerate";await tr.sender.setParameters(s)}
     }catch{}
-    setTimeout(()=>{if(p===pc&&p.connectionState!=="connected")again()},9000);
+    setTimeout(()=>{if(p===pc&&p.connectionState!=="connected")other()},RELAY?5000:9000);
   }catch(e){
     if(mine!==turn)return;
     if(e.name==="NotAllowedError")return stop("Autorise la caméra","Le téléphone refuse la caméra. Autorise-la pour Dualo dans ses réglages, puis réessaie.");
@@ -92,15 +117,108 @@ async function connect(){
     console.error(e);again(e.message);
   }
 }
-function drop(){const p=pc;pc=null;if(p){p.onconnectionstatechange=null;p.close()}}
+/** No direct way to the PC: go through the tunnel from outside home, through the app on the same network. */
+function other(){if(!RELAY)return again();drop();relayed=true;connect()}
+/** The size sent for a given rate. The PC shows 1280×720: sending more than fits in it is wasted. */
+function sizeFor(rate){
+  const k=Math.min(1,1280/v.videoWidth,720/v.videoHeight)*(rate>=8e5?1:rate>=4e5?.75:.5);
+  return [Math.round(v.videoWidth*k/2)*2,Math.round(v.videoHeight*k/2)*2];
+}
+/**
+ * The video over the tunnel. H.264 made by the phone's own chip (WebCodecs), JPEG if the browser has none.
+ * The PC acknowledges each picture: the time it takes, beyond the shortest one seen, is what waits on the
+ * way. When that grows, pictures are skipped and the rate goes down: it stays live rather than piling up.
+ */
+async function relay(mine){
+  show("wait",AWAY?"Connexion par Internet…":"Connexion au PC…");
+  try{
+    let track=stream?.getVideoTracks()[0];
+    if(!track||track.readyState!=="live")track=await camera();
+    if(mine!==turn)return;
+    const s=ws=LINE?new AppLine():new WebSocket(AWAY),c=document.createElement("canvas"),x=c.getContext("2d",{alpha:false});
+    let rate=1.2e6,set=0,setAt=0,enc=null,key=true,busy=false,said="",t=0,last=0,moved=0,calm=0;
+    const out=[],trips=[];                      // send times still waiting; [when, trip] of the last 10 s
+    const codec=w=>w*c.height>921600?"avc1.42E028":"avc1.42E01F";
+    const conf=()=>({codec:codec(c.width),width:c.width,height:c.height,bitrate:Math.round(rate),framerate:30,latencyMode:"realtime",avc:{format:"annexb"}});
+    const video=async()=>{
+      if(!window.VideoEncoder||!window.VideoFrame)return false;
+      [c.width,c.height]=sizeFor(rate);
+      return VideoEncoder.isConfigSupported(conf()).then(r=>r.supported,()=>false);
+    };
+    const send=b=>{if(s.readyState!==1)return;out.push(performance.now());s.send(b)};
+    const start=()=>new VideoEncoder({output:k=>{const b=new Uint8Array(k.byteLength);k.copyTo(b);send(b)},error:e=>{console.error(e);enc=null;h264=false}});
+    const base=()=>trips.reduce((m,p)=>Math.min(m,p[1]),1/0);
+    let h264=false;
+    const pace=trip=>{
+      const now=performance.now();trips.push([now,trip]);while(trips[0][0]<now-1e4)trips.shift();
+      const wait=trip-base();
+      if(wait>250){calm=now;if(now-moved>700){rate=Math.max(1.5e5,rate*.75);moved=now}}
+      else if(wait<100){if(now-calm>1500&&now-moved>1000){rate=Math.min(3.5e6,rate*1.15);moved=now}}
+      else calm=now;
+    };
+    const slow=setTimeout(()=>s.readyState===0&&s.close(),10000);
+    s.onmessage=e=>{
+      const m=JSON.parse(e.data);
+      if(m.t==="ack"&&out.length)pace(performance.now()-out.shift());
+      if(m.t==="key")key=true;
+    };
+    const tick=()=>{
+      const now=performance.now();
+      if(busy||!v.videoWidth||document.hidden||s.readyState!==1)return;
+      if(now-last<(rate>=8e5?31:rate>=4e5?46:62))return;
+      // The oldest picture has not arrived yet although it should have: nothing more until it does.
+      if(out.length&&now-out[0]>(trips.length?base():900)+300){if(now-moved>700){rate=Math.max(1.5e5,rate*.75);moved=calm=now}return}
+      if(enc&&enc.encodeQueueSize>2)return;
+      last=now;
+      const [w,h]=sizeFor(rate),other=c.width!==w||c.height!==h;
+      if(other&&(now-setAt>3000||!said)||w/h>1!==c.width/c.height>1){c.width=w;c.height=h;set=0}
+      if(said!==c.width+facing+c.height){said=c.width+facing+c.height;s.send(JSON.stringify({t:"info",w:c.width,h:c.height,facing}))}
+      x.drawImage(v,0,0,c.width,c.height);
+      if(!h264){busy=true;c.toBlob(b=>{busy=false;if(b)b.arrayBuffer().then(a=>send(new Uint8Array(a)))},"image/jpeg",rate>=8e5?.7:.5);return}
+      enc||=start();
+      if(!set||(Math.abs(rate-set)>set*.14&&now-setAt>1000)){key||=!set;set=rate;setAt=now;enc.configure(conf())}
+      const f=new VideoFrame(c,{timestamp:Math.round(now*1000)});
+      enc.encode(f,{keyFrame:key});key=false;f.close();
+    };
+    s.onopen=async()=>{
+      clearTimeout(slow);if(s!==ws)return;
+      for(let i=0;i<40&&!v.videoWidth;i++)await new Promise(r=>setTimeout(r,50));
+      h264=await video();if(s!==ws)return;
+      fails=0;show("live",AWAY?"En direct vers le PC, par Internet":"En direct vers le PC");
+      t=setInterval(tick,8);
+      window.dualoCam=()=>({h264,rate:Math.round(rate),w:c.width,h:c.height,base:Math.round(base()),wait:Math.round((trips.at(-1)?.[1]??0)-base())});
+    };
+    s.onclose=e=>{
+      clearTimeout(slow);clearInterval(t);try{enc?.close()}catch{}if(s!==ws)return;ws=null;
+      if(e.code===4000)return stop("Caméra remplacée","Un autre téléphone filme maintenant pour ce PC.");
+      again();
+    };
+  }catch(e){
+    if(mine!==turn)return;
+    if(e.name==="NotAllowedError")return stop("Autorise la caméra","Le téléphone refuse la caméra. Autorise-la pour Dualo dans ses réglages, puis réessaie.");
+    again(e.message);
+  }
+}
+/** The direct way exists but gives a small or jerky picture for a while: the tunnel does better. */
+function watch(p){
+  let bad=0;const at=Date.now(),t=setInterval(async()=>{
+    if(p!==pc)return clearInterval(t);
+    if(p.connectionState!=="connected"||document.hidden||Date.now()-at<6000)return;
+    let o;(await p.getStats()).forEach(r=>{if(r.type==="outbound-rtp"&&r.frameWidth)o=r});
+    if(!o)return;
+    bad=Math.max(o.frameWidth,o.frameHeight)<800||o.framesPerSecond<14?bad+1:0;
+    if(bad>=3&&p===pc){clearInterval(t);other()}
+  },2000);
+}
+function drop(){const w=ws;ws=null;w?.close();const p=pc;pc=null;if(p){p.onconnectionstatechange=null;p.close()}}
 function again(why){
   fails++;drop();
-  if(fails===3)return stop("Le PC est injoignable",(why?why+" ":"")+"Vérifie que le téléphone et le PC sont sur le même Wi-Fi, puis réessaie.");
+  if(fails===(AWAY?5:3))return stop("Le PC est injoignable",AWAY&&!app?"Le lien change à chaque démarrage de Dualo. Rouvre celui affiché sur le PC : Réglages › Accès hors domicile.":(why?why+" ":"")+WHERE+", puis réessaie.");
   restart(fails*1000);
 }
 function restart(ms){clearTimeout(retry);show("wait","Reconnexion au PC…");retry=setTimeout(()=>on&&connect(),ms)}
 function stop(text,help){
-  on=false;turn++;clearTimeout(retry);drop();fails=0;
+  on=false;relayed=false;turn++;clearTimeout(retry);drop();fails=0;
   if(id)ask("/api/camera/stop",{id}).catch(()=>{});id="";
   stream?.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;lock?.release?.().catch(()=>{});lock=null;
   show(help?"bad":"",text||"Caméra arrêtée",help||HELP);
@@ -111,13 +229,13 @@ $("flip").onclick=async()=>{
   facing=facing==="user"?"environment":"user";show(document.body.className,$("txt").textContent);
   if(!on)return;
   // The link stays: only the picture changes.
-  try{const t=await camera(),s=pc?.getSenders()[0];if(s&&pc.connectionState==="connected")await s.replaceTrack(t);else connect()}catch(e){again(e.message)}
+  try{const t=await camera();if(ws)return;const s=pc?.getSenders()[0];if(s&&pc.connectionState==="connected")await s.replaceTrack(t);else connect()}catch(e){again(e.message)}
 };
 document.addEventListener("visibilitychange",()=>{
   if(document.hidden||!on)return;
   awake();
   const t=stream?.getVideoTracks()[0];
-  if(!t||t.readyState!=="live"||t.muted||pc?.connectionState!=="connected"){stream?.getTracks().forEach(x=>x.stop());stream=null;fails=0;connect()}
+  if(!t||t.readyState!=="live"||t.muted||(!ws&&pc?.connectionState!=="connected")){stream?.getTracks().forEach(x=>x.stop());stream=null;fails=0;connect()}
 });
 if(!navigator.mediaDevices?.getUserMedia){app?.postMessage('{"type":"nocam"}');$("bar").hidden=true;show("bad","Caméra indisponible ici","Ouvre la webcam depuis l'app Dualo : onglet Partager, puis « Utiliser comme webcam ».")}
 </script>

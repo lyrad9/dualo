@@ -8,7 +8,8 @@ import { setBackupStatus, type BackupStatus } from "./backup";
 import { startBattery, stopBattery } from "./battery";
 import { ring } from "./ring";
 import { describeDevice } from "./identity";
-import { getPrefs, onPrefs, setPrefs } from "./prefs";
+import { getPrefs, loadPrefs, onPrefs, setPrefs } from "./prefs";
+import { locate, STRANGER, type Place } from "./locate";
 import type { Pairing } from "./session";
 
 /**
@@ -19,7 +20,7 @@ import type { Pairing } from "./session";
  */
 
 export type BridgeState = "idle" | "connecting" | "connected" | "offline";
-type Listener = (s: BridgeState, detail: { error?: string; served: number; origin: string; away: boolean }) => void;
+type Listener = (s: BridgeState, detail: { error?: string; served: number; origin: string; away: boolean; found: boolean }) => void;
 
 /** Everything the PC can see in "Fichiers de l'app" lives here. */
 export function appFolder(): Directory {
@@ -225,25 +226,26 @@ class Bridge {
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn);
-    fn(this.state, { error: this.error, served: this.served, origin: this.origin(), away: this.away });
+    fn(this.state, { error: this.error, served: this.served, origin: this.origin(), away: this.away, found: !!this.place });
     return () => this.listeners.delete(fn);
   }
   private emit(s: BridgeState, error?: string) {
     this.state = s;
     this.error = error;
-    this.listeners.forEach((fn) => fn(s, { error, served: this.served, origin: this.origin(), away: this.away }));
+    this.listeners.forEach((fn) => fn(s, { error, served: this.served, origin: this.origin(), away: this.away, found: !!this.place }));
   }
 
-  /**
-   * At home the PC is reached on the Wi-Fi (http://ip:4747). Away, through its Internet address
-   * (https://….trycloudflare.com) when the PC has "access from outside home" switched on.
-   * The app tries the home address first, then the Internet one, and goes back home when it can.
-   */
-  private away = false;
+  /** Where the PC answers now (locate.ts): same network, this phone's hotspot, or the Internet. */
+  private place: Place | null = null;
+  private get away(): boolean {
+    return this.place?.away === true;
+  }
   origin(): string {
-    const remote = getPrefs().remoteUrl;
-    if (this.away && remote) return remote.replace(/\/$/, "");
-    return this.pairing ? `http://${this.pairing.host}` : "";
+    return this.place?.origin ?? (this.pairing ? `http://${this.pairing.host}` : "");
+  }
+  private find() {
+    const { remoteUrl, hosts } = getPrefs();
+    return locate({ ...this.pairing!, hosts, remoteUrl });
   }
   private wsUrl(): string {
     const o = this.origin();
@@ -255,8 +257,13 @@ class Bridge {
     const changed = !this.pairing || this.pairing.host !== p.host || this.pairing.token !== p.token;
     this.pairing = p;
     this.wanted = true;
-    if (changed) this.ws?.close();
-    if (!this.ws) this.connect();
+    if (changed) {
+      this.place = null;
+      this.round++;
+      this.searching = false;
+      this.ws?.close();
+    }
+    if (!this.ws) void this.connect();
     this.sweeper ??= setInterval(() => closeIdleHandles(), 10_000);
   }
 
@@ -264,6 +271,8 @@ class Bridge {
     this.wanted = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.round++;
+    this.searching = false;
     this.ws?.close();
     this.ws = null;
     closeIdleHandles(true);
@@ -272,13 +281,40 @@ class Bridge {
     this.emit("idle");
   }
 
-  private connect() {
-    if (!this.pairing || !this.wanted) return;
+  private searching = false;
+  private round = 0;
+  private async connect() {
+    if (!this.pairing || !this.wanted || this.searching) return;
+    this.emit("connecting");
+    // The network may have changed since last time: look for the PC again.
+    this.searching = true;
+    const mine = ++this.round;
+    await loadPrefs;
+    const place = await this.find();
+    if (mine !== this.round) return;
+    this.searching = false;
+    if (!this.pairing || !this.wanted || this.ws) return;
+    if (place === STRANGER) {
+      this.emit("offline", "Dualo répond, mais il ne reconnaît plus ce téléphone. Relie-le à nouveau : Réglages, puis scanne le code du PC.");
+      return this.later();
+    }
+    if (!place) {
+      this.emit(
+        "offline",
+        getPrefs().remoteUrl
+          ? "Le PC ne répond ni sur ce réseau, ni par Internet. Dualo est-il ouvert sur le PC, et l'accès hors domicile activé ?"
+          : "Le PC ne répond pas sur ce réseau. Pour l'utiliser d'ailleurs : Réglages de Dualo sur le PC › Accès hors domicile.",
+      );
+      return this.later();
+    }
+    this.place = place;
     this.emit("connecting");
     const ws = new WebSocket(this.wsUrl());
     ws.binaryType = "arraybuffer";
     this.ws = ws;
+    const slow = setTimeout(() => ws.close(), 12_000);
     ws.onopen = () => {
+      clearTimeout(slow);
       this.retry = 0;
       const me = describeDevice();
       ws.send(JSON.stringify({ type: "hello", name: me.name, model: me.model, os: me.os, app: "1.0.0" }));
@@ -309,7 +345,10 @@ class Bridge {
       // The PC's Internet address (it changes when the PC's tunnel restarts): remember it.
       if ((req as unknown as { type?: string }).type === "tunnel") {
         const url = String((req as unknown as { url?: string }).url ?? "");
-        if (url && url !== getPrefs().remoteUrl) void setPrefs({ remoteUrl: url });
+        const hosts = ((req as unknown as { hosts?: unknown[] }).hosts ?? []).map(String).filter((h) => /^[\d.]+:\d+$/.test(h)).slice(0, 8);
+        const p = getPrefs();
+        if ((url && url !== p.remoteUrl) || (hosts.length && hosts.join() !== p.hosts.join()))
+          void setPrefs({ remoteUrl: url || p.remoteUrl, hosts: hosts.length ? hosts : p.hosts });
         return;
       }
       if ((req as unknown as { type?: string }).type === "backup-status") {
@@ -329,7 +368,9 @@ class Bridge {
     };
     ws.onerror = () => {};
     ws.onclose = (e) => {
-      if (this.ws === ws) this.ws = null;
+      clearTimeout(slow);
+      if (this.ws !== ws && this.ws) return; // replaced meanwhile
+      this.ws = null;
       stopBattery();
       if (!this.wanted) return;
       if (e.code === 4001) {
@@ -338,31 +379,19 @@ class Bridge {
         this.emit("offline", "Ce téléphone a été déconnecté depuis le PC. Rescanne le code pour le reconnecter.");
         return;
       }
-      // Home address unreachable and an Internet address known: try it right away (and back home next time).
-      const remote = getPrefs().remoteUrl;
-      if (e.code === 1006 && remote && !this.away) {
-        this.away = true;
-        this.emit("connecting");
-        this.timer = setTimeout(() => this.connect(), 200);
-        return;
-      }
-      if (this.away) this.away = false;
-      const reason =
-        e.code === 1006
-          ? remote
-            ? "PC injoignable, ni sur le Wi-Fi ni par Internet : Dualo est-il lancé sur le PC ?"
-            : "PC injoignable : même Wi-Fi ? Dualo lancé sur le PC ? (Pour l'utiliser hors de chez toi : Réglages de Dualo sur le PC › Accès hors domicile.)"
-          : e.reason || undefined;
-      this.emit("offline", reason);
-      const delay = Math.min(15_000, 1000 * 2 ** this.retry++);
-      this.timer = setTimeout(() => this.connect(), delay);
+      this.emit("offline", e.reason || "La connexion au PC s'est coupée.");
+      this.later();
     };
+  }
+  private later() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.connect(), Math.min(15_000, 1000 * 2 ** this.retry++));
   }
 
   retryNow() {
     if (this.timer) clearTimeout(this.timer);
     this.retry = 0;
-    if (!this.ws) this.connect();
+    if (!this.ws) void this.connect();
   }
 
   /** Tell the PC whether to back up new photos (sent on connect and when the setting changes). */
@@ -386,6 +415,17 @@ class Bridge {
     const remote = getPrefs().remoteUrl;
     if (!this.pairing || !remote) return null;
     return `${remote.replace(/\/$/, "")}/pair?token=${encodeURIComponent(this.pairing.token)}&next=${encodeURIComponent("cam.html")}`;
+  }
+
+  /** Where the webcam page sends its pictures when the phone and the PC have no direct way (cam.html). */
+  relayUrl(): string | null {
+    if (!this.pairing || !this.away) return null;
+    return this.cameraUrl();
+  }
+  /** The same, wherever the PC answers now: on this network the app carries the pictures (webcam.tsx). */
+  cameraUrl(): string | null {
+    if (!this.pairing) return null;
+    return `${this.origin().replace(/^http/, "ws")}/ws/camera?role=send&t=${encodeURIComponent(this.pairing.token)}`;
   }
 
   /** Link for the iOS "Open on PC" shortcut (share sheet): POST a URL there. */

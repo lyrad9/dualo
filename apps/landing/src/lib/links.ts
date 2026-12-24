@@ -5,4 +5,5 @@ export const WINDOWS_URL = `${GITHUB_URL}/releases/latest`;
 export const MAC_URL: string | null = null;
 export const LINUX_URL: string | null = null;
 export const PLAY_URL: string | null = null; // https://play.google.com/store/apps/details?id=dev.lyrad.dualo
-export const WEB_URL: string | null = null; // https://web.dualo.lyrad.dev
+// La version web : /web en français, /en/web en anglais.
+export const webUrl = (lang: "fr" | "en") => (lang === "fr" ? "/web" : "/en/web");

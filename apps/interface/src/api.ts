@@ -3,7 +3,7 @@ import type { Features, Os } from "./os";
 export type Kind = "folder" | "image" | "video" | "audio" | "document" | "archive" | "code" | "other";
 export type Entry = { name: string; path: string; kind: Kind; size: number; mtime: number; ext: string; meta?: string };
 export type Root = { id: string; name: string; path?: string };
-export type Status = { app: string; version: string; deviceName: string; authorized: boolean; local: boolean; ffmpeg: boolean; os?: Os; features?: Features; setup?: boolean };
+export type Status = { app: string; version: string; deviceName: string; authorized: boolean; local: boolean; ffmpeg: boolean; os?: Os; features?: Features; setup?: boolean; away?: { password: boolean } };
 export type ComponentId = "firewall" | "ffmpeg" | "webcam" | "screen" | "uxplay" | "scrcpy" | "cloudflared";
 export type Component = { id: ComponentId; state: "installed" | "present" | "absent" | "unavailable"; detail: string; size: number; admin: boolean; removable: boolean };
 /** Android screens (scrcpy): phones adb sees, and the one being shown. */
@@ -67,7 +67,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
       credentials: "same-origin",
     });
   } catch {
-    throw new ApiError(0, "Impossible de joindre le PC. Vérifie que Dualo tourne et que tu es sur le même Wi-Fi.");
+    throw new ApiError(0, `Impossible de joindre le PC. ${/\.trycloudflare\.com$/.test(location.hostname) ? "Vérifie ta connexion Internet et que Dualo tourne sur le PC." : "Vérifie que Dualo tourne et que tu es sur le même Wi-Fi."}`);
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, (data as { error?: string }).error ?? `Erreur ${res.status}`);
@@ -88,7 +88,7 @@ export type Transfer = { id: number; at: number; dir: "to-phone" | "to-pc"; via:
 export type HistoryPage = { items: Transfer[]; total: number; more: boolean; devices: { id: string; name: string }[] };
 export type IphoneNotifyStatus = { state: "off" | "missing" | "searching" | "connecting" | "connected" | "no-ancs" | "denied" | "error"; device: string; detail: string; enabled: boolean; available: boolean };
 export type IphoneNotify = { status: IphoneNotifyStatus; apps: { id: string; name: string; on: boolean; count: number; last: number }[] };
-export type RemoteAccess = { enabled: boolean; state: "off" | "starting" | "on" | "error" | "missing"; url: string; detail: string; available: boolean };
+export type RemoteAccess = { enabled: boolean; state: "off" | "starting" | "on" | "error" | "missing"; url: string; detail: string; available: boolean; password: boolean };
 export type QuickAction = { id: string; label: string; kind: "ring" | "lock" | "sleep" | "shutdown" | "restart" | "logoff" | "open" | "command"; value?: string; confirm?: boolean; builtin?: boolean };
 export type PlayerState = { stateKnown?: boolean; volume: number; muted: boolean; playing: boolean; app: string; title: string; artist: string; album: string; position: number; duration: number; canSeek: boolean; thumb: string };
 export type ScreenInfo = { id: string; label: string; w: number; h: number; primary: boolean; virtual: boolean };
@@ -116,6 +116,8 @@ export const api = {
     return j as Clip;
   },
   setClipboardSync: (enabled: boolean) => call<Clip>("POST", "/api/settings/clipboard", { enabled }),
+  remoteStatus: () => call<{ enabled: boolean; asking: string | null }>("GET", "/api/remote/status"),
+  askRemote: () => call<{ enabled: boolean }>("POST", "/api/remote/ask"),
   setRemote: (enabled: boolean) => call<{ enabled: boolean; active: boolean }>("POST", "/api/settings/remote", { enabled }),
   setAutostart: (enabled: boolean) => call<{ autostart: boolean }>("POST", "/api/settings/autostart", { enabled }),
   pairing: () => call<Pairing>("GET", "/api/pairing"),
@@ -124,6 +126,8 @@ export const api = {
   answerPair: (id: string, approve: boolean) => call<{ ok: true }>("POST", "/api/pair/answer", { id, approve }),
   claim: (code: string, name: string, model: string, kind: DeviceKind, client = "", os = "") =>
     call<{ request: string }>("POST", "/api/pair/claim", { code, name, model, kind, client, os }),
+  claimAway: (password: string, name: string, model: string, kind: DeviceKind, client = "", os = "") =>
+    call<{ request: string }>("POST", "/api/pair/claim", { password, name, model, kind, client, os }),
   waitPair: (id: string) => call<{ status: "pending" | "approved" | "refused" | "expired" }>("GET", `/api/pair/wait?${q({ id })}`),
   devices: () => call<Device[]>("GET", "/api/devices"),
   notifications: (since: number) => call<{ notes: Note[]; unread: number }>("GET", `/api/notifications?${q({ since: String(since) })}`),
@@ -151,6 +155,7 @@ export const api = {
   setIphoneNotify: (body: { enabled?: boolean; app?: string; on?: boolean }) => call<IphoneNotify>("POST", "/api/iphonenotify", body),
   remoteAccess: () => call<RemoteAccess>("GET", "/api/remoteaccess"),
   setRemoteAccess: (enabled: boolean) => call<RemoteAccess>("POST", "/api/remoteaccess", { enabled }),
+  setAwayPassword: (password: string) => call<RemoteAccess>("POST", "/api/remoteaccess/password", { password }),
   camera: () => call<{ live: boolean; webcam: { available: boolean; installed: boolean; state: string; detail: string } }>("GET", "/api/camera"),
   installWebcam: () => call<{ available: boolean; installed: boolean; state: string; detail: string }>("POST", "/api/webcam/install"),
   openUrl: (url: string) => call<{ opened: string }>("POST", "/api/openurl", { url }),
@@ -203,37 +208,66 @@ export const resetGalleryCount = () => (galleryCount = 0);
 
 const uploadUrl = (t: UploadTarget) => (t === "phone" ? `/api/phone/send?${q(dev())}` : `/api/upload?${q({ root: t.root, path: t.path })}`);
 
-/** Upload with progress (fetch has no upload progress). */
+/** Upload with progress (fetch has no upload progress). A send to the PC starts again by itself when the Wi-Fi drops. */
 export function upload(
   target: UploadTarget,
   file: File,
   onProgress: (fraction: number) => void,
 ): { promise: Promise<string[]>; cancel: () => void } {
-  const xhr = new XMLHttpRequest();
-  const promise = new Promise<string[]>((resolve, reject) => {
-    xhr.open("POST", uploadUrl(target));
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () => {
-      let data: { saved?: string[]; gallery?: number; error?: string } = {};
+  let xhr: XMLHttpRequest | null = null;
+  let cancelled = false;
+  const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  const url = target === "phone" ? uploadUrl(target) : `${uploadUrl(target)}&${q({ id })}`;
+  const once = () =>
+    new Promise<string[]>((resolve, reject) => {
+      const x = (xhr = new XMLHttpRequest());
+      x.open("POST", url);
+      x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => {
+        let data: { saved?: string[]; gallery?: number; error?: string } = {};
+        try {
+          data = JSON.parse(x.responseText);
+        } catch {
+          /* ignore */
+        }
+        if (x.status >= 200 && x.status < 300) {
+          // Sent to the phone: say where photos and videos ended up.
+          if (data.gallery) galleryCount += data.gallery;
+          resolve(data.saved ?? []);
+        } else reject(new ApiError(x.status, data.error ?? `Erreur ${x.status}`));
+      };
+      x.onerror = () => reject(new ApiError(0, "Connexion perdue pendant l'envoi"));
+      x.onabort = () => reject(new ApiError(499, "Envoi annulé"));
+      const form = new FormData();
+      form.append("file", file, file.name);
+      x.send(form);
+    });
+  const run = async () => {
+    for (let attempt = 0; ; attempt++) {
       try {
-        data = JSON.parse(xhr.responseText);
-      } catch {
-        /* ignore */
+        if (cancelled) throw new ApiError(499, "Envoi annulé");
+        if (target !== "phone") {
+          // Room on the disk? Already there (only the answer was lost)?
+          const r = await call<{ saved?: string[] }>("GET", `/api/upload/check?${q({ root: target.root, path: target.path, size: String(file.size), id })}`);
+          if (r.saved) return r.saved;
+          if (cancelled) throw new ApiError(499, "Envoi annulé");
+        }
+        return await once();
+      } catch (e) {
+        if (cancelled) throw new ApiError(499, "Envoi annulé");
+        if ((e as ApiError).status !== 0 || target === "phone" || attempt >= 4) throw e;
+        onProgress(0);
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
       }
-      if (xhr.status >= 200 && xhr.status < 300) {
-        // Sent to the iPhone: say where photos and videos ended up.
-        if (data.gallery) galleryCount += data.gallery;
-        resolve(data.saved ?? []);
-      }
-      else reject(new ApiError(xhr.status, data.error ?? `Erreur ${xhr.status}`));
-    };
-    xhr.onerror = () => reject(new ApiError(0, "Connexion perdue pendant l'envoi"));
-    xhr.onabort = () => reject(new ApiError(499, "Envoi annulé"));
-    const form = new FormData();
-    form.append("file", file, file.name);
-    xhr.send(form);
-  });
-  return { promise, cancel: () => xhr.abort() };
+    }
+  };
+  return {
+    promise: run(),
+    cancel: () => {
+      cancelled = true;
+      xhr?.abort();
+    },
+  };
 }
 
 export function formatSize(n: number): string {

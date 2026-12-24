@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { TypeIcon } from "./TypeIcon";
 import type { Kind } from "./api";
 import { cn } from "@/lib/utils";
@@ -103,6 +104,69 @@ export function Empty({ icon, title, children }: { icon: ReactNode; title: strin
       <div className="flex size-14 items-center justify-center rounded-2xl bg-sunken text-faint">{icon}</div>
       <p className="text-base font-semibold text-fg">{title}</p>
       {children && <div className="max-w-sm text-sm text-muted-foreground">{children}</div>}
+    </div>
+  );
+}
+
+/** Where we are among the folders: an arrow to the one above, and every step can be clicked. */
+export function Crumbs({ items }: { items: { label: string; to: string }[] }) {
+  return (
+    <nav className="hidden min-w-0 flex-1 items-center gap-0.5 md:flex" aria-label="Fil d'Ariane">
+      {items.length > 1 && (
+        <a href={items[items.length - 2].to} aria-label={`Retour à ${items[items.length - 2].label}`} title={`Retour à ${items[items.length - 2].label}`} className="mr-1 flex size-10 shrink-0 items-center justify-center rounded-full bg-panel shadow-[0_1px_3px_rgb(11_16_32/0.12)] transition-colors hover:bg-brand hover:text-white">
+          <ChevronLeft className="size-5" />
+        </a>
+      )}
+      {items.map((c, i) => {
+        const here = i === items.length - 1;
+        return (
+          <span key={c.to} className={`flex items-center gap-0.5 ${here ? "min-w-0" : "min-w-12"}`}>
+            {i > 0 && <ChevronRight className="size-5 shrink-0 text-faint" aria-hidden="true" />}
+            {here ? (
+              <span aria-current="page" className="display truncate px-2 py-1 text-2xl">{c.label}</span>
+            ) : (
+              <a href={c.to} className="display truncate rounded-xl px-2 py-1 text-2xl text-muted-foreground transition-colors hover:bg-brand/10 hover:text-brand">{c.label}</a>
+            )}
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** A row wider than its place: slides with the mouse too, not only with a finger. A slide is not a click. */
+export function SlideRow({ children }: { children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null);
+  const grab = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  return (
+    <div
+      ref={row}
+      className="-mx-1 -my-1 min-w-0 flex-1 cursor-grab overflow-x-auto px-1 py-1 select-none [scrollbar-width:none] active:cursor-grabbing [&_button]:cursor-[inherit]"
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" && e.button === 0) grab.current = { x: e.clientX, left: row.current!.scrollLeft, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const g = grab.current;
+        if (!g) return;
+        if (!(e.buttons & 1)) return void (grab.current = null);
+        if (!g.moved && Math.abs(e.clientX - g.x) < 5) return;
+        if (!g.moved) row.current!.setPointerCapture(e.pointerId);
+        g.moved = true;
+        row.current!.scrollLeft = g.left - (e.clientX - g.x);
+      }}
+      onClickCapture={(e) => {
+        if (grab.current?.moved) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        grab.current = null;
+      }}
+      onDragStart={(e) => e.preventDefault()}
+      onWheel={(e) => {
+        if (!e.deltaX) row.current!.scrollLeft += e.deltaY;
+      }}
+    >
+      {children}
     </div>
   );
 }

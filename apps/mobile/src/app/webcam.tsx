@@ -14,7 +14,8 @@ import { Button } from "../lib/ui";
 /**
  * The phone as the PC's webcam. The page (cam.html) comes from the PC over the Wi-Fi and is shown
  * as an https page, without which the system refuses the camera. Its two messages to the PC go
- * through the app; the video then goes straight to the PC: nothing passes through the Internet.
+ * through the app; the video then goes straight to the PC, or through the app when it cannot. Nothing
+ * passes through the Internet, unless the phone is outside home (relayUrl).
  */
 export default function Webcam() {
   useKeepAwake();
@@ -32,21 +33,70 @@ export default function Webcam() {
       if (!r.ok || !text.includes("dualoReply")) throw new Error("Mets à jour Dualo sur le PC.");
       setHtml(text);
     } catch (e) {
-      setError((e as Error).message.includes("Dualo") ? (e as Error).message : "Le PC ne répond pas. Vérifie que le téléphone et le PC sont sur le même Wi-Fi.");
+      setError((e as Error).message.includes("Dualo") ? (e as Error).message : "Le PC ne répond pas. Dualo est-il ouvert sur le PC ?");
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  // The PC may still be being looked for (or found again elsewhere): ask once its address is known.
+  const shown = useRef(false);
+  shown.current = !!html;
+  useEffect(() => {
+    let at = "";
+    return bridge.subscribe((s, d) => {
+      if (shown.current) return;
+      if (d.found && d.origin !== at) {
+        at = d.origin;
+        void load();
+      } else if (!d.found && s === "offline") setError(d.error ?? "Le PC ne répond pas.");
+    });
+  }, [load]);
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) void ask();
   }, [permission, ask]);
 
+  /**
+   * No direct way between the page and the PC (this phone's own hotspot, some Wi-Fi networks): an https
+   * page may not open a plain connection, so the app carries its pictures.
+   */
+  const line = useRef<WebSocket | null>(null);
+  useEffect(() => () => line.current?.close(), []);
+  const carry = (m: { op?: string; text?: string; data?: string }) => {
+    if (m.op === "open") {
+      const old = line.current;
+      line.current = null;
+      old?.close();
+      const url = bridge.cameraUrl();
+      const tell = (what: string, value: unknown = null) => web.current?.injectJavaScript(`dualoLine(${JSON.stringify(what)}, ${JSON.stringify(value)}); true;`);
+      if (!url) return tell("close", 1006);
+      const s = new WebSocket(url);
+      line.current = s;
+      s.onopen = () => line.current === s && tell("open");
+      s.onmessage = (e) => line.current === s && typeof e.data === "string" && tell("message", e.data);
+      s.onclose = (e) => {
+        if (line.current !== s) return;
+        line.current = null;
+        tell("close", e.code ?? 1006);
+      };
+      return;
+    }
+    const s = line.current;
+    if (!s) return;
+    if (m.op === "close") {
+      line.current = null;
+      s.close();
+    } else if (s.readyState === WebSocket.OPEN) {
+      if (m.text !== undefined) s.send(m.text);
+      else if (m.data) s.send(Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)).buffer);
+    }
+  };
+
   const onMessage = async (e: WebViewMessageEvent) => {
-    let m: { type?: string; k?: number; path?: string; body?: unknown };
+    let m: { type?: string; k?: number; path?: string; body?: unknown; op?: string; text?: string; data?: string };
     try {
       m = JSON.parse(e.nativeEvent.data);
     } catch {
       return;
     }
+    if (m.type === "line") return carry(m);
     if (m.type === "nocam") {
       const url = bridge.webcamUrl();
       Alert.alert(
@@ -78,12 +128,13 @@ export default function Webcam() {
         <View style={styles.center}>
           <Text style={styles.title}>{refused ? "Autorise la caméra" : "PC injoignable"}</Text>
           <Text style={styles.text}>{refused ? "Dualo n'a pas le droit d'utiliser la caméra. Autorise-la dans les réglages du téléphone." : error}</Text>
-          <Button title={refused ? "Ouvrir les réglages" : "Réessayer"} onPress={() => void (refused ? Linking.openSettings() : load())} style={{ marginTop: 24, alignSelf: "stretch" }} />
+          <Button title={refused ? "Ouvrir les réglages" : "Réessayer"} onPress={() => void (refused ? Linking.openSettings() : (bridge.retryNow(), load()))} style={{ marginTop: 24, alignSelf: "stretch" }} />
         </View>
       ) : html && permission?.granted ? (
         <WebView
           ref={web}
           source={{ html, baseUrl: "https://webcam.dualo.lyrad.dev/" }}
+          injectedJavaScriptBeforeContentLoaded={`window.DUALO_AWAY=${JSON.stringify(bridge.relayUrl() ?? "")};window.DUALO_LINE=true;true;`}
           originWhitelist={["*"]}
           onMessage={(e) => void onMessage(e)}
           allowsInlineMediaPlayback

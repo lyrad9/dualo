@@ -60,11 +60,18 @@ const viewers = new Set<Viewer>();
 const listeners = new Set<() => void>();
 let screens: Screen[] = [];
 
+/** The phone that asked to pilot this PC, until someone answers (or two minutes). */
+let asking: { name: string; at: number } | null = null;
+export function askRemote(name: string | null): void {
+  asking = name ? { name, at: Date.now() } : null;
+}
+
 export function remoteStatus() {
   const who = [...viewers].filter((v) => !v.display).map((v) => v.device).filter((d): d is Device => d !== null);
   const shows = [...viewers].filter((v) => v.display).map((v) => v.device).filter((d): d is Device => d !== null);
   return {
     enabled: loadConfig().remoteControl !== false,
+    asking: asking && Date.now() - asking.at < 120_000 ? asking.name : null,
     active: viewers.size > 0,
     viewers: viewers.size,
     devices: who.map((d) => d.id),

@@ -4,8 +4,8 @@ import { existsSync } from "node:fs";
 import { mkdir, stat } from "node:fs/promises";
 import { basename, join, resolve, normalize } from "node:path";
 import QRCode from "qrcode";
-import { clientIp, deviceOf, isAuthorized, isLocal, lanAddresses, detectRoutedAddresses, COOKIE } from "./auth.ts";
-import { answer, claim, deviceByToken, listDevices, pairingCode, pendingRequests, renameDevice, renewCode, revokeAll, revokeDevice, waitForAnswer } from "./devices.ts";
+import { clientIp, deviceOf, isAuthorized, isLocal, lanAddresses, detectRoutedAddresses, viaTunnel, COOKIE } from "./auth.ts";
+import { answer, claim, claimWithPassword, deviceByToken, deviceLines, pairingCode, pendingRequests, proofs, renameDevice, renewCode, revokeAll, revokeDevice, setAwayPassword, waitForAnswer } from "./devices.ts";
 import { loadConfig, saveConfig, CONFIG_DIR } from "./config.ts";
 import { clearFeed, feed, markRead, notify, plural } from "./notify.ts";
 import { setWinApp, winApps } from "./winnotify.ts";
@@ -16,13 +16,13 @@ import { cleanComponents, installComponents, listComponents, removeComponent, se
 import { features, IS_WIN, OS } from "./platform.ts";
 import { reveal } from "./unix.ts";
 import { cleanCache, hasFfmpeg, hlsDir, playableDirectly, probe, startHls, stopAllTranscodes, thumbnail } from "./media.ts";
-import { receiveUpload, cleanName } from "./upload.ts";
+import { checkRoom, cleanName, receiveUpload } from "./upload.ts";
 import { recycle, renameEntry } from "./actions.ts";
 import {
   ask, currentPhone, forgetPhoneCache, phoneStat, handleUpgrade, isPhoneOnline, withPhone, outboxClear, outboxPath, outboxPrepare, phoneStatus, phoneThumb, pullToCache, servePhoneFile,
 } from "./phone.ts";
 import { expoLink, metroState, openMetroGate, prepareMetro, setMetroHost, stopMetro } from "./metro.ts";
-import { handleRemoteUpgrade, listScreens, remoteStatus, renameScreen, stopRemote, warmRemote } from "./remote.ts";
+import { askRemote, handleRemoteUpgrade, listScreens, remoteStatus, renameScreen, stopRemote, warmRemote } from "./remote.ts";
 import { firewallAllow, firewallMissing } from "./firewall.ts";
 import { deleteAction, listActions, runAction, saveAction } from "./quickactions.ts";
 import { pcRinging, ringPhone, stopPc } from "./ring.ts";
@@ -30,7 +30,7 @@ import { dynamicLock, openUrl, setDynamicLock, typeText } from "./pcinput.ts";
 import { handleLaserUpgrade, stopLaser } from "./laser.ts";
 import { cameraStatus, handleCameraUpgrade, latestFrame, startCamera, stopCamera } from "./camera.ts";
 import { installWebcam, startWebcam, stopWebcam, webcamStatus } from "./webcam.ts";
-import { setRemoteAccess, startTunnel, stopTunnel, tunnelStatus, tunnelUrl } from "./tunnel.ts";
+import { lanHosts, setRemoteAccess, startTunnel, stopTunnel, tunnelStatus, tunnelUrl } from "./tunnel.ts";
 import { ancsApps, ancsStatus, setAncsApp, setAncsEnabled, startAncs, stopAncs } from "./ancs.ts";
 import { playerAction, playerState, stopPlayer, THUMB_FILE } from "./player.ts";
 import { clearHistory, getTransfer, record, search } from "./history.ts";
@@ -82,6 +82,10 @@ function srcParam(url: URL): string {
   return src;
 }
 
+const asked = new Map<string, number>();
+/** Files received lately, by the id the phone gave to each send. */
+const received = new Map<string, string[]>();
+
 const routes: Record<string, Handler> = {
   "GET /api/status": async (req, res, url) => {
     sendJson(res, 200, {
@@ -94,7 +98,16 @@ const routes: Record<string, Handler> = {
       os: OS,
       features,
       ...(isLocal(req) && setupNeeded() ? { setup: true } : {}),
+      // Outside home, nobody may be at the PC to click "Autoriser".
+      ...(viaTunnel(req) && !isAuthorized(req, url) ? { away: { password: tunnelStatus().password } } : {}),
     });
+  },
+
+  /** A phone looks for its PC on this network. */
+  "GET /api/hello": (_req, res, url) => {
+    const n = url.searchParams.get("n") ?? "";
+    if (!/^[\w-]{16,64}$/.test(n)) throw new HttpError(400, "Demande invalide");
+    sendJson(res, 200, { app: "dualo", proofs: proofs(n) });
   },
 
   "GET /api/roots": (req, res) => {
@@ -138,11 +151,27 @@ const routes: Record<string, Handler> = {
     sendJson(res, 200, { url: `/api/hls/${key}/index.m3u8` });
   },
 
+  /** Asked before each file: a browser does not show an answer that comes in the middle of a send. */
+  "GET /api/upload/check": async (_req, res, url) => {
+    const root = findRoot(url.searchParams.get("root"));
+    await checkRoom(safePath(root, url.searchParams.get("path")), Number(url.searchParams.get("size") ?? 0));
+    // The phone lost our answer and asks again: that file is already here.
+    sendJson(res, 200, { ok: true, saved: received.get(url.searchParams.get("id") ?? "") });
+  },
+
   "POST /api/upload": async (req, res, url) => {
     const root = findRoot(url.searchParams.get("root"));
     const dir = safePath(root, url.searchParams.get("path"));
-    const saved = await receiveUpload(req, dir);
     const from = deviceOf(req, url);
+    const saved = await receiveUpload(req, dir).catch((e) => {
+      console.warn(`[envoi] ${new Date().toLocaleString("fr-FR")} ${from?.model ?? "PC"}, ${req.headers["content-length"] ?? "?"} octets : ${(e as Error).message}`);
+      throw e;
+    });
+    const sendId = url.searchParams.get("id");
+    if (sendId) {
+      received.set(sendId, saved);
+      if (received.size > 500) received.delete(received.keys().next().value!);
+    }
     if (from) {
       for (const name of saved) {
         const path = join(dir, name);
@@ -396,7 +425,13 @@ const routes: Record<string, Handler> = {
 
   // A device asks to be paired (code from the PC screen); the PC must approve.
   "POST /api/pair/claim": async (req, res) => {
-    const body = await readJson<{ code?: string; name?: string; model?: string; kind?: string; client?: string; os?: string }>(req);
+    const body = await readJson<{ code?: string; name?: string; model?: string; kind?: string; client?: string; os?: string; password?: string }>(req);
+    if (typeof body.password === "string") {
+      if (!viaTunnel(req)) throw new HttpError(403, "Le mot de passe ne sert que par l'adresse hors domicile.");
+      const r = await claimWithPassword(body, ipOf(req));
+      notify({ to: "pc", kind: "pair", device: r.name, title: `${r.name} s'est relié avec ton mot de passe`, body: "Ce n'est pas toi ? Déconnecte-le dans Appareils, puis change le mot de passe.", link: "#/devices" });
+      return sendJson(res, 200, { request: r.id });
+    }
     const r = claim(body, ipOf(req));
     notify({ to: "pc", kind: "pair", device: r.name, title: "Nouvel appareil", body: `« ${r.name} » veut se connecter à ce PC.`, link: "#/devices" });
     sendJson(res, 200, { request: r.id });
@@ -426,7 +461,7 @@ const routes: Record<string, Handler> = {
     sendJson(
       res,
       200,
-      listDevices().map(({ tokenHash: _h, ...d }) => ({
+      deviceLines().map(({ tokenHash: _h, ...d }) => ({
         ...d,
         phoneOnline: isPhoneOnline(d.id),
         piloting: remote.devices?.includes(d.id) ?? false,
@@ -449,7 +484,7 @@ const routes: Record<string, Handler> = {
   /** Who am I (for a paired device): its name as set on the PC. */
   "GET /api/me": (req, res, url) => {
     const d = deviceOf(req, url);
-    sendJson(res, 200, d ? { id: d.id, name: d.name, kind: d.kind, remoteUrl: tunnelUrl() } : { id: null, name: cfg.deviceName, kind: "pc" });
+    sendJson(res, 200, d ? { id: d.id, name: d.name, kind: d.kind, remoteUrl: tunnelUrl(), hosts: lanHosts() } : { id: null, name: cfg.deviceName, kind: "pc" });
   },
 
   "POST /api/settings/name": localOnly(async (req, res) => {
@@ -599,7 +634,7 @@ const routes: Record<string, Handler> = {
     const { sdp, facing } = await readJson<{ sdp: string; facing?: string }>(req);
     if (typeof sdp !== "string" || !sdp.startsWith("v=0")) throw new HttpError(400, "Offre invalide");
     if (!(await hasFfmpeg())) throw new HttpError(503, "Il manque ffmpeg sur le PC : ouvre Dualo sur le PC, puis Réglages › Composants, et installe « Écran du PC et vidéos ».");
-    sendJson(res, 200, await startCamera(sdp, deviceOf(req, url)?.name ?? "Téléphone", facing === "user" ? "user" : "environment"));
+    sendJson(res, 200, await startCamera(sdp, deviceOf(req, url)?.name ?? "Téléphone", facing === "user" ? "user" : "environment", viaTunnel(req)));
   },
   "POST /api/camera/stop": async (req, res) => {
     stopCamera(String((await readJson<{ id: string }>(req)).id));
@@ -644,6 +679,12 @@ const routes: Record<string, Handler> = {
     sendJson(res, 200, tunnelStatus());
   }),
 
+  "POST /api/remoteaccess/password": localOnly(async (req, res) => {
+    const { password } = await readJson<{ password: string }>(req);
+    await setAwayPassword(String(password ?? ""));
+    sendJson(res, 200, tunnelStatus());
+  }),
+
   // ----- iPhone notifications over Bluetooth (PC only) -----
   "GET /api/iphonenotify": localOnly((_req, res) => sendJson(res, 200, { status: ancsStatus(), apps: ancsApps() })),
   "POST /api/iphonenotify": localOnly(async (req, res) => {
@@ -662,9 +703,22 @@ const routes: Record<string, Handler> = {
 
   "GET /api/remote/status": (_req, res) => sendJson(res, 200, remoteStatus()),
 
+  /** The phone would like to see the PC's screen: only someone at the PC can say yes. */
+  "POST /api/remote/ask": (req, res, url) => {
+    const from = deviceOf(req, url);
+    if (from && cfg.remoteControl === false && Date.now() - (asked.get(from.id) ?? 0) > 10_000) {
+      asked.set(from.id, Date.now());
+      askRemote(from.name);
+      notify({ to: "pc", kind: "remote", device: from.name, title: `${from.name} voudrait piloter ce PC`, body: "Pour l'accepter : Dualo › Réglages › Pilotage.", link: "#/settings" });
+    }
+    sendJson(res, 200, remoteStatus());
+  },
+
   "POST /api/settings/remote": localOnly(async (req, res) => {
     const { enabled } = await readJson<{ enabled: boolean }>(req);
     cfg.remoteControl = Boolean(enabled);
+    cfg.remoteChosen = true;
+    askRemote(null);
     saveConfig(cfg);
     if (!cfg.remoteControl) stopRemote();
     sendJson(res, 200, remoteStatus());
@@ -776,7 +830,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (url.pathname.startsWith("/api/")) {
-      const open = url.pathname === "/api/status" || url.pathname === "/api/pair/claim" || url.pathname === "/api/pair/wait";
+      const open = url.pathname === "/api/status" || url.pathname === "/api/hello" || url.pathname === "/api/pair/claim" || url.pathname === "/api/pair/wait";
       if (!open && !isAuthorized(req, url)) throw new HttpError(401, "Appareil non connecté : scanne le QR code affiché sur ton PC");
 
       const hls = /^\/api\/hls\/([a-f0-9]{20})\/(index\.m3u8|seg\d{5}\.ts)$/.exec(url.pathname);
@@ -836,6 +890,11 @@ function shutdown(): void {
   server.close();
   setTimeout(() => process.exit(0), 300).unref();
 }
+// A full disk must not bring Dualo down: what could not be written is lost, the rest goes on.
+process.on("uncaughtException", (e: NodeJS.ErrnoException) => {
+  console.error(e);
+  if (e.code !== "ENOSPC") process.exit(1);
+});
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 

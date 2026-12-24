@@ -34,45 +34,8 @@ export function Laptop({ children, className = "", native = true }: { children: 
   );
 }
 
-/* Barre d'état d'iPhone : heure à gauche, réseau, Wi-Fi et batterie à droite. */
-const IosStatus = ({ dark }: { dark?: boolean }) => (
-  <div className={`absolute inset-x-0 top-0 z-10 flex h-[6.3%] items-center justify-between pl-[11%] pr-[8.5%] pt-[0.6cqw] text-[4.1cqw] font-semibold tracking-[-0.02em] ${dark ? "bg-black text-white" : "bg-canvas text-ink"}`}>
-    <span>9:41</span>
-    <span className="flex items-center gap-[1.3cqw]">
-      <svg viewBox="0 0 18 12" className="h-[2.9cqw]" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1" /><rect x="5" y="5.5" width="3" height="6.5" rx="1" /><rect x="10" y="3" width="3" height="9" rx="1" /><rect x="15" y="0" width="3" height="12" rx="1" /></svg>
-      <svg viewBox="0 0 16 12" className="h-[2.9cqw]" fill="currentColor"><path d="M8 2.4c2.3 0 4.4.9 6 2.4l1.3-1.3A10.3 10.3 0 0 0 8 .5 10.3 10.3 0 0 0 .7 3.5L2 4.8a8.5 8.5 0 0 1 6-2.4Zm0 3.7c1.3 0 2.5.5 3.4 1.3l1.3-1.3A6.7 6.7 0 0 0 8 4.2a6.7 6.7 0 0 0-4.7 1.9l1.3 1.3c.9-.8 2.1-1.3 3.4-1.3Zm0 3.6c-.5 0-1 .2-1.3.5L8 11.5l1.3-1.3c-.3-.3-.8-.5-1.3-.5Z" /></svg>
-      <span className="relative flex h-[3.1cqw] w-[6.6cqw] items-center rounded-[1cqw] border-[0.3cqw] border-current/40 p-[0.35cqw]">
-        <span className="h-full w-[80%] rounded-[0.45cqw] bg-current" />
-        <span className="absolute -right-[0.9cqw] top-1/2 h-[1.1cqw] w-[0.45cqw] -translate-y-1/2 rounded-r-full bg-current/40" />
-      </span>
-    </span>
-  </div>
-);
-
-/* Barre d'onglets native de l'app mobile Dualo (Mon PC, Notifications, Partager), flottante comme sur iOS 26. */
-function IosTabs() {
-  const item = "flex h-full flex-1 flex-col items-center justify-center gap-[0.6cqw] rounded-full text-[2.7cqw] font-semibold";
-  const ic = "size-[6.2cqw] fill-none stroke-current [stroke-linecap:round] [stroke-linejoin:round]";
-  return (
-    <div className="absolute inset-x-[5.5%] bottom-[2.9%] z-10 flex h-[7.3%] items-center rounded-full bg-white/75 p-[1.3cqw] text-[#3b4150] shadow-[inset_0_0_0_0.25cqw_rgb(255_255_255/0.9),0_0_0_0.15cqw_rgb(0_0_0/0.06),0_2.5cqw_7cqw_-2cqw_rgb(11_16_32/0.3)] backdrop-blur-xl">
-      <span className={`${item} bg-ink/[0.06] text-brand`}>
-        <svg viewBox="0 0 24 24" className={ic} strokeWidth="1.8"><rect x="2.5" y="3.5" width="19" height="13" rx="2" /><path d="M8.5 20.5h7M12 16.5v4" /></svg>
-        Mon PC
-      </span>
-      <span className={item}>
-        <svg viewBox="0 0 24 24" className={ic} strokeWidth="1.8"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
-        Notifications
-      </span>
-      <span className={item}>
-        <svg viewBox="0 0 24 24" className={ic} strokeWidth="1.8"><circle cx="12" cy="12" r="9.5" /><path d="M7.5 10h9l-2.5-2.5M16.5 14h-9l2.5 2.5" /></svg>
-        Partager
-      </span>
-    </div>
-  );
-}
-
 /** iPhone 17 Pro, argent. Écran 1206 × 2622 dans une image de 1350 × 2760. */
-export function Phone({ children, landscape = false, status, tabs = false, className = "" }: { children: ReactNode; landscape?: boolean; status?: "light" | "dark"; tabs?: boolean; className?: string }) {
+export function Phone({ children, landscape = false, className = "" }: { children: ReactNode; landscape?: boolean; className?: string }) {
   const screen = landscape
     ? { left: "2.5%", top: "5.333%", width: "95%", height: "89.333%", borderRadius: "7.25% / 15.75%" }
     : { left: "5.333%", top: "2.5%", width: "89.333%", height: "95%", borderRadius: "15.75% / 7.25%" };
@@ -80,12 +43,26 @@ export function Phone({ children, landscape = false, status, tabs = false, class
     <div className={`${pos(className)} ${className}`} style={{ containerType: "inline-size" }}>
       <div className={`relative [filter:drop-shadow(0_3cqw_4cqw_rgb(11_16_32/0.32))] ${landscape ? "aspect-[2760/1350]" : "aspect-[1350/2760]"}`}>
         <div className="absolute overflow-hidden bg-canvas" style={screen}>
-          {status && !landscape && <IosStatus dark={status === "dark"} />}
-          <div className={`absolute inset-x-0 bottom-0 ${status && !landscape ? "top-[6.3%]" : "top-0"}`}>{children}</div>
-          {tabs && !landscape && <IosTabs />}
+          {children}
         </div>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={landscape ? "/devices/iphone-land.webp" : "/devices/iphone.webp"} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full select-none" />
+      </div>
+    </div>
+  );
+}
+
+/** Téléphone Android : bords droits et fins, caméra ronde au milieu, boutons à droite. Dessiné, sans marque. */
+export function AndroidPhone({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`${pos(className)} ${className}`} style={{ containerType: "inline-size" }}>
+      <div className="relative aspect-[1000/2130] [filter:drop-shadow(0_3cqw_4cqw_rgb(11_16_32/0.32))]">
+        <span className="absolute -right-[0.9%] top-[19%] h-[11%] w-[1.8%] rounded-r-[0.6cqw] bg-[linear-gradient(90deg,#5d626d,#a3a8b3)]" />
+        <span className="absolute -right-[0.9%] top-[34%] h-[6%] w-[1.8%] rounded-r-[0.6cqw] bg-[linear-gradient(90deg,#5d626d,#a3a8b3)]" />
+        <div className="absolute inset-0 rounded-[12.5cqw] bg-[linear-gradient(135deg,#c9ced8,#6d727d_22%,#b4b9c4_50%,#5f646f_78%,#c3c8d2)]" />
+        <div className="absolute inset-[1.1cqw] rounded-[11.6cqw] bg-[#05070d]" />
+        <div className="absolute inset-[3.2cqw] overflow-hidden rounded-[9.6cqw] bg-black">{children}</div>
+        <span className="absolute left-1/2 top-[5.6cqw] size-[4.6cqw] -translate-x-1/2 rounded-full bg-black shadow-[inset_0_0_0.8cqw_rgb(70_90_140/0.7)]" />
       </div>
     </div>
   );

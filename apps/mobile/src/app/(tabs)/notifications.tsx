@@ -52,7 +52,7 @@ export default function NotificationsTab() {
       setUnread(0);
     } catch (e) {
       const msg = (e as Error).message;
-      setError(/Network request failed/i.test(msg) ? "PC injoignable : même Wi-Fi ? Dualo lancé sur le PC ?" : msg);
+      setError(/Network request failed/i.test(msg) ? "Le PC ne répond pas. Dualo est-il ouvert sur le PC ?" : msg);
     } finally {
       setLoading(false);
     }

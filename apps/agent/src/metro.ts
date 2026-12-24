@@ -102,6 +102,7 @@ function startMetro(): void {
   if (state === "missing" || proc) return;
   state = "starting";
   const log = createWriteStream(join(CACHE_DIR, "metro.log"), { flags: "w" });
+  log.on("error", () => {}); // disk full: no log, but Dualo goes on
   const child = (proc = spawn(process.execPath, [CLI, "start", "--lan", "--port", String(INNER_PORT)], {
     cwd: MOBILE_DIR,
     windowsHide: true,

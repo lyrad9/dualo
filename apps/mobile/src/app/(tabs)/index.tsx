@@ -32,13 +32,22 @@ export default function MyPc() {
   const [key, setKey] = useState(0);
   // Home Wi-Fi or Internet address: the page reloads from the new one when it changes.
   const [origin, setOrigin] = useState("");
+  const [offline, setOffline] = useState("");
   useEffect(
     () =>
-      bridge.subscribe((_s, d) => {
-        if (d.origin) setOrigin((o) => (o === d.origin ? o : d.origin));
+      bridge.subscribe((s, d) => {
+        setOffline(s === "offline" && !d.found ? (d.error ?? "Le PC ne répond pas.") : "");
+        if (d.found) setOrigin(d.origin);
       }),
     [],
   );
+  // Found at another address: whatever failed at the old one no longer counts.
+  useEffect(() => {
+    setFailed(null);
+    setLoading(true);
+    setKey((k) => k + 1);
+  }, [origin]);
+  const trouble = failed ?? (origin ? null : offline || null);
   const immersive = useImmersive();
   const insets = useSafeAreaInsets();
   const web = useRef<WebView<object>>(null);
@@ -102,14 +111,13 @@ export default function MyPc() {
 
   return (
     <View style={{ flex: 1, backgroundColor: immersive.remote ? "#000" : pilot ? brand.ink : t.bg }}>
-      <StatusBar hidden={immersive.fullscreen} style={pilot && !failed ? "light" : "auto"} />
-      {failed ? (
+      <StatusBar hidden={immersive.fullscreen} style={pilot && !trouble ? "light" : "auto"} />
+      {trouble ? (
         <Scene>
         <View style={styles.center}>
           <Text style={[styles.title, { color: t.text }]}>PC injoignable</Text>
           <Text style={[styles.body, { color: t.muted }]}>
-            {failed}
-            {"\n\n"}Vérifie que ton téléphone et ton PC sont sur le même Wi-Fi et que Dualo tourne sur le PC.
+            {trouble}
           </Text>
           <Button
             title="Réessayer"
@@ -117,17 +125,23 @@ export default function MyPc() {
               setFailed(null);
               setLoading(true);
               setKey((k) => k + 1);
+              bridge.retryNow();
             }}
             style={styles.cta}
           />
         </View>
         </Scene>
+      ) : !origin ? (
+        <View style={[styles.center, { backgroundColor: brand.ink }]}>
+          <Mark size={64} />
+          <ActivityIndicator color={brand.aqua} style={{ marginTop: 28 }} />
+        </View>
       ) : (
         <>
           <WebView
             key={key}
             ref={web}
-            source={{ uri: `${origin || `http://${pairing.host}`}/pair?token=${encodeURIComponent(pairing.token)}` }}
+            source={{ uri: `${origin}/pair?token=${encodeURIComponent(pairing.token)}` }}
             injectedJavaScriptBeforeContentLoaded={INJECT + margins(insets)}
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction={false}

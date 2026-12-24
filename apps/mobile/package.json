@@ -34,10 +34,10 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web",
+    "start": "expo start --port 8090 --offline",
+    "android": "expo start --port 8090 --offline --android",
+    "ios": "expo start --port 8090 --offline --ios",
+    "web": "expo start --port 8090 --offline --web",
     "typecheck": "tsc --noEmit"
   },
   "private": true,

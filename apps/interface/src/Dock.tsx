@@ -1,11 +1,9 @@
-import {
-  ArrowUpDown, Bell, BellRing, Folder, Images, MousePointer2, Settings as Gear, SlidersHorizontal, Smartphone, Video, type LucideIcon,
-} from "lucide-react";
 import { toast } from "sonner";
 import { api, type PhoneStatus } from "./api";
+import { DockIcon, type DockIconName } from "./DockIcon";
 import type { Route } from "./router";
 
-type Item = { icon: LucideIcon; label: string; to?: string; routes?: Route["name"][]; run?: () => void; off?: boolean; badge?: number };
+type Item = { icon: DockIconName; label: string; to?: string; routes?: Route["name"][]; run?: () => void; off?: boolean; badge?: number };
 
 /** The bar at the bottom: on the PC, what can be done with the phone; on the phone, what can be done with the PC. */
 export function Dock({ route, local, phone, unread }: { route: Route; local: boolean; phone: PhoneStatus; unread: number }) {
@@ -17,20 +15,20 @@ export function Dock({ route, local, phone, unread }: { route: Route; local: boo
 
   const items: Item[] = local
     ? [
-        { icon: Smartphone, label: "Écran", to: "#/", routes: ["home", "iphone"] },
-        { icon: Images, label: "Photos", to: "#/phone", routes: ["phone"] },
-        { icon: Folder, label: "Fichiers", to: "#/files", routes: ["files", "pc", "phonefiles", "history"] },
-        { icon: Video, label: "Webcam", to: "#/webcam", routes: ["webcam"] },
-        { icon: SlidersHorizontal, label: "Commandes", to: "#/actions", routes: ["actions", "player", "clipboard"] },
-        { icon: Bell, label: "Notifs", to: "#/notifications", routes: ["notifications"], badge: unread },
-        { icon: BellRing, label: "Sonner", run: ring, off: !phone.connected },
-        { icon: Gear, label: "Réglages", to: "#/settings", routes: ["settings", "devices"] },
+        { icon: "screen", label: "Écran", to: "#/", routes: ["home", "iphone"] },
+        { icon: "photos", label: "Photos", to: "#/phone", routes: ["phone"] },
+        { icon: "files", label: "Fichiers", to: "#/files", routes: ["files", "pc", "phonefiles", "history"] },
+        { icon: "webcam", label: "Webcam", to: "#/webcam", routes: ["webcam"] },
+        { icon: "actions", label: "Commandes", to: "#/actions", routes: ["actions", "player", "clipboard"] },
+        { icon: "notifs", label: "Notifs", to: "#/notifications", routes: ["notifications"], badge: unread },
+        { icon: "ring", label: "Sonner", run: ring, off: !phone.connected },
+        { icon: "settings", label: "Réglages", to: "#/settings", routes: ["settings", "devices"] },
       ]
     : [
-        { icon: MousePointer2, label: "Piloter", to: "#/", routes: ["home", "remote"] },
-        { icon: Folder, label: "Fichiers", to: "#/files", routes: ["files", "pc", "phone", "phonefiles", "history"] },
-        { icon: SlidersHorizontal, label: "Commandes", to: "#/actions", routes: ["actions", "player"] },
-        { icon: ArrowUpDown, label: "Partager", to: "#/share", routes: ["share", "clipboard", "camera"] },
+        { icon: "pilot", label: "Piloter", to: "#/", routes: ["home", "remote"] },
+        { icon: "files", label: "Fichiers", to: "#/files", routes: ["files", "pc", "phone", "phonefiles", "history"] },
+        { icon: "actions", label: "Commandes", to: "#/actions", routes: ["actions", "player"] },
+        { icon: "share", label: "Partager", to: "#/share", routes: ["share", "clipboard", "camera"] },
       ];
 
   return (
@@ -49,7 +47,7 @@ export function Dock({ route, local, phone, unread }: { route: Route; local: boo
         } ${on ? "bg-brand text-white" : "text-fg/80 hover:bg-fg/[0.06] hover:text-fg"} disabled:pointer-events-none disabled:opacity-40`;
         const inside = (
           <>
-            <i.icon className="size-[22px] md:size-6" strokeWidth={1.9} aria-hidden="true" />
+            <DockIcon name={i.icon} on={on} className="size-[25px] md:size-7" />
             <span className={local ? "hidden max-w-full truncate sm:block" : "max-w-full truncate"}>{i.label}</span>
             {!!i.badge && (
               <span className={`absolute top-1.5 left-1/2 ml-1.5 min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] tabular-nums ${on ? "bg-white text-brand" : "bg-brand text-white"}`}>

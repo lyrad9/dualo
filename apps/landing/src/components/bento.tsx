@@ -1,19 +1,10 @@
 import { BellRing, Globe, Image as ImageIcon, Laptop as LaptopIcon, Link2, Lock, Mic, Moon, MousePointer2, Pause, Power, RotateCcw, Share, SkipBack, SkipForward, Smartphone, Trash2, Wifi } from "lucide-react";
 import type * as React from "react";
-import type { ReactNode } from "react";
 import type { Dict } from "@/content/types";
 import { Laptop, Screen } from "./devices";
 import { Icon3D } from "./Icon3D";
 import { Keycap } from "./Keycap";
-import { Crop, Laser, Tour } from "./scenes";
-
-const PHONE = 900 / 1948;
-const PC = 2400 / 1500;
-
-/** Panneau blanc qui encadre une vraie capture, posé en bas de la carte. */
-function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`overflow-hidden rounded-[16px] bg-white shadow-[0_18px_40px_-18px_rgb(11_16_32/0.35)] ring-1 ring-black/5 ${className}`}>{children}</div>;
-}
+import { Laser, Tour } from "./scenes";
 
 /* Surface en verre, claire ou sombre selon le fond de la carte (à la CleanShot X). */
 const glass = (dark: boolean) =>
@@ -96,7 +87,10 @@ export function MoreVisual({ shot, d, dark = false, wide = false }: { shot?: str
           <div className={`absolute bottom-0 right-0 w-[70%] overflow-hidden rounded-[16px] ${glass(dark)}`}>
             <div className="flex items-center gap-1.5 border-b border-current/10 px-3 py-2.5">
               {["#ff5f57", "#febc2e", "#28c840"].map((c) => <span key={c} className="size-2 rounded-full" style={{ background: c }} />)}
-              <span className="ml-2 flex-1 truncate rounded-md bg-current/10 px-2 py-0.5 text-[10px]">youtube.com/watch…</span>
+              <span className="ml-2 flex-1 truncate rounded-md bg-current/10 px-2 py-0.5 text-[10px]">
+                {/* l'adresse ne s'écrit qu'une fois le lien arrivé */}
+                <span className="[animation:arrived_4s_ease-out_infinite]">youtube.com/watch…</span>
+              </span>
             </div>
             <div className="relative h-[110px] bg-current/5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -135,11 +129,11 @@ export function MoreVisual({ shot, d, dark = false, wide = false }: { shot?: str
         <div className={`flex flex-col items-center justify-center gap-6 ${wide ? "min-h-[300px] sm:flex-row sm:gap-10" : ""}`}>
           <div className="relative flex items-center">
             <div className="relative flex h-[96px] w-[200px] items-center rounded-[30px] bg-white/40 p-3 ring-[4px] ring-ink/20 backdrop-blur-md shadow-[0_24px_50px_-24px_rgb(11_16_32/0.45)]">
-              <div className="h-full rounded-[24px] [animation:drain_6s_ease-in-out_infinite]" />
+              <div className="h-full rounded-[24px] [animation:drain_7s_linear_infinite]" />
             </div>
             <span className="ml-1.5 h-10 w-2.5 rounded-r-full bg-ink/20" />
           </div>
-          <div className={`w-full max-w-[300px] rounded-[18px] p-5 ${glass(dark)} [animation:rise_6s_ease-in-out_infinite]`}>
+          <div className={`w-full max-w-[300px] rounded-[18px] p-5 ${glass(dark)} [animation:low_7s_var(--ease-out-soft)_infinite]`}>
             <p className="flex items-center gap-2 text-[13px] opacity-60">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo.svg" alt="" className="size-4" /> Dualo
@@ -185,13 +179,13 @@ export function MoreVisual({ shot, d, dark = false, wide = false }: { shot?: str
       );
     case "notifs":
       return (
-        <div className="space-y-2">
+        <div className="mb-auto space-y-3">
           {a.notifs.map((t, i) => {
             const n = ["image", "phone", "cursor"][i];
             return (
-              <div key={t} className={`flex items-center gap-3 rounded-[14px] px-3 py-2.5 ${glass(dark)} [animation:rise_6s_ease-in-out_infinite]`} style={{ animationDelay: `${i * 0.5}s`, animationFillMode: "both" }}>
-                <Icon3D name={n} size={34} />
-                <p className="truncate text-[13px] font-medium">{t}</p>
+              <div key={t} className={`flex items-center gap-3.5 rounded-[16px] px-3.5 py-3.5 ${glass(dark)} [animation:rise_6s_ease-in-out_infinite]`} style={{ animationDelay: `${i * 0.5}s`, animationFillMode: "both" }}>
+                <Icon3D name={n} size={40} />
+                <p className="truncate text-[14px] font-medium">{t}</p>
               </div>
             );
           })}
@@ -233,6 +227,12 @@ export function MoreVisual({ shot, d, dark = false, wide = false }: { shot?: str
   }
 }
 
+/* Code tapé chiffre par chiffre : une seule case active à la fois, puis tout s'efface ensemble. */
+const TYPED = Array.from({ length: 6 }, (_, i) => {
+  const at = 6 + i * 7; // début de la case i, en % de la boucle
+  return `@keyframes slot${i}{0%,${at - 0.1}%{opacity:0}${at}%,${at + 6.9}%{opacity:1}${at + 7}%,100%{opacity:0}}@keyframes digit${i}{0%,${at + 4}%{opacity:0;scale:.6}${at + 6}%,92%{opacity:1;scale:1}96%,100%{opacity:0;scale:1}}`;
+}).join("");
+
 /** Illustration d'une carte « Sous le capot ». */
 export function SpecArt({ art, d }: { art: string; d: Dict }) {
   switch (art) {
@@ -267,15 +267,32 @@ export function SpecArt({ art, d }: { art: string; d: Dict }) {
     case "code":
       return (
         <div className="flex justify-between gap-1.5">
+          <style href="code-tape" precedence="default">{TYPED}</style>
           {"482913".split("").map((c, i) => (
-            <span key={i} className={`flex h-14 flex-1 items-center justify-center rounded-xl bg-canvas font-mono text-[24px] font-semibold text-ink ring-1 ${i === 5 ? "ring-2 ring-brand" : "ring-line"}`}>
-              {c}
+            <span key={i} className="relative flex h-14 flex-1 items-center justify-center rounded-xl bg-canvas font-mono text-[24px] font-semibold text-ink ring-1 ring-line">
+              {/* la case où l'on écrit, puis le chiffre qui s'y pose */}
+              <span aria-hidden="true" className="absolute inset-0 rounded-xl opacity-0 ring-2 ring-brand " style={{ animation: `slot${i} 6s linear infinite` }} />
+              <span style={{ animation: `digit${i} 6s linear infinite` }}>{c}</span>
             </span>
           ))}
         </div>
       );
     case "devices":
-      return <Panel><Crop src="/screens/pc-devices.webp" alt={d.shots.pcHome} ratio={PC} x={0.335} y={0.13} w={0.5} h={0.23} /></Panel>;
+      // Trois appareils, trois clés : celle de la TV est retirée, les autres ne bougent pas.
+      return (
+        <div className="grid grid-cols-3 gap-3">
+          {["phone", "tv", "laptop"].map((n) => {
+            const cut = n === "tv";
+            return (
+              <div key={n} className="flex flex-col items-center">
+                <span className={cut ? "[animation:unpaired_6s_ease-in-out_infinite]" : ""}><Icon3D name={n} size={64} /></span>
+                <span className={`my-1.5 h-6 border-l-2 border-dashed border-brand/40 ${cut ? "[animation:cut_6s_ease-in-out_infinite]" : ""}`} />
+                <span className={cut ? "[animation:keyout_6s_ease-in-out_infinite]" : ""}><Icon3D name="key" size={42} tone="aqua" /></span>
+              </div>
+            );
+          })}
+        </div>
+      );
     case "tunnel":
       return (
         <div className="relative flex h-[110px] items-center justify-center">

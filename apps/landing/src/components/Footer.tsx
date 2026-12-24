@@ -51,7 +51,8 @@ export function Footer({ d }: { d: Dict }) {
         {/* barre du bas */}
         <div className="mt-20 flex flex-col gap-5 border-t border-white/10 py-7 text-[13px] text-white/45 sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © {year} Dualo. {f.rights} <span className="text-white/25">·</span> {f.made}
+            © {year} Dualo. {f.rights} <span className="text-white/25">·</span> {f.made}{" "}
+            <a href="https://lyrad.dev" rel="noopener" className="text-white/75 underline decoration-white/40 underline-offset-4 transition-colors hover:text-white hover:decoration-white">lyrad.dev</a>
           </p>
           <div className="flex items-center gap-2">
             <span className="mr-1">{f.lang}</span>

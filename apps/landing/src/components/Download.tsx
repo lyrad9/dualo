@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Dict } from "@/content/types";
-import { WEB_URL } from "@/lib/links";
+import { webUrl } from "@/lib/links";
 
 type Os = "pc" | "android" | "ios";
 
@@ -68,7 +68,7 @@ export function DownloadButtons({ d, align = "center", note = true }: { d: Dict;
           </span>
           <Roll>{d.download.get}</Roll>
         </a>
-        <a href={WEB_URL ?? `${d.download.href}#web`} className={`${base} btn-secondary !text-brand w-full sm:w-auto`} rel="noopener">
+        <a href={webUrl(d.lang)} className={`${base} btn-secondary !text-brand w-full sm:w-auto`}>
           <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9.2" />
             <path d="M2.8 12h18.4M12 2.8c2.6 2.7 3.9 5.7 3.9 9.2s-1.3 6.5-3.9 9.2c-2.6-2.7-3.9-5.7-3.9-9.2S9.4 5.5 12 2.8z" />

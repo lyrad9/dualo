@@ -1,14 +1,16 @@
-import { Battery, Bell, BellRing, ClipboardList, Globe, Link2, Lock, Mic, Music2, Pointer, Wifi, Zap, Check, Minus } from "lucide-react";
+import { Battery, Bell, BellRing, ClipboardList, Globe, Link2, Lock, Mic, Music2, Pointer, Wifi, Zap, Check } from "lucide-react";
 import type { Dict } from "@/content/types";
 import { Nav } from "./Nav";
 import { DownloadButtons } from "./Download";
 import { HeroShowcase } from "./HeroShowcase";
 import { FeatureSection } from "./FeatureSection";
+import { MoreLink } from "./MoreLink";
 import { Reveal } from "./Reveal";
-import { Laptop, Phone, Screen } from "./devices";
+import { HowItWorks } from "./HowItWorks";
 import { MoreVisual, SpecArt } from "./bento";
 import { Icon3D } from "./Icon3D";
 import { Footer } from "./Footer";
+import { featureHref } from "@/content/features";
 import { GITHUB_URL } from "@/lib/links";
 
 const ICON3D: Record<string, string> = { zap: "zap", music: "music", bell: "bell", ring: "ring", link: "link", mic: "mic", laser: "laser", battery: "battery", globe: "globe", clipboard: "clipboard" };
@@ -42,7 +44,10 @@ function MoreCard({ d, c, look }: { d: Dict; c: Card; look: { bg: string; dark: 
       style={{ backgroundImage: `url(${look.bg})` }}
     >
       <Icon3D name={ICON3D[c.icon] ?? "zap"} size={50} tone={look.dark ? "aqua" : "blue"} />
-      <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.02em]">{c.title}</h3>
+      <h3 className="mt-5 text-[20px] font-semibold tracking-[-0.02em]">
+        {/* La seule carte qui a sa page. */}
+        {c.shot === "away" ? <a href={featureHref(d.lang, "away")} className="underline-offset-4 after:absolute after:inset-0 hover:underline">{c.title}</a> : c.title}
+      </h3>
       <p className={`mt-1.5 text-[15px] leading-relaxed ${look.dark ? "text-white/70" : "text-ink/65"}`}>{c.text}</p>
       <div className="mt-7 flex flex-1 flex-col justify-end">
         <MoreVisual shot={c.shot} d={d} dark={look.dark} wide={c.wide} />
@@ -77,7 +82,7 @@ export function Landing({ d }: { d: Dict }) {
           <div className="pointer-events-none absolute inset-0 bg-[url(/bg/hero.webp)] bg-cover bg-bottom" />
           <div className="pointer-events-none absolute inset-x-0 top-0 h-[45%] bg-[linear-gradient(180deg,#f6f7fb_30%,transparent)]" />
           <div className="relative mx-auto max-w-[1040px] text-center">
-            <h1 className="t-display whitespace-pre-line">{d.hero.title}</h1>
+            <h1 className="t-display text-balance sm:whitespace-pre-line">{d.hero.title}</h1>
             <p className="t-hero-lead mx-auto mt-7 max-w-[680px] text-muted">{d.hero.lead}</p>
             <div className="mt-10">
               <DownloadButtons d={d} />
@@ -105,6 +110,7 @@ export function Landing({ d }: { d: Dict }) {
                     <p className="text-[15px] font-semibold text-brand">{r.eyebrow}</p>
                     <h2 className="t-h2 mt-3 whitespace-pre-line">{r.title}</h2>
                     <p className="t-lead mx-auto mt-5 max-w-[600px] text-muted">{r.lead}</p>
+                    <MoreLink d={d} id="remote" />
                   </Reveal>
                   <div className="mt-12 grid gap-4 sm:mt-16 md:grid-cols-3">
                     {d.remoteCards.map((c, k) => (
@@ -193,53 +199,7 @@ export function Landing({ d }: { d: Dict }) {
           </div>
         </section>
 
-        {/* Sur iPhone, sans app */}
-        <section id="iphone" className="bg-white px-4 py-24 sm:py-36">
-          <div className="mx-auto max-w-[1100px]">
-            <Reveal className="mx-auto max-w-[680px] text-center">
-              <p className="text-[15px] font-semibold text-brand">{d.iphone.eyebrow}</p>
-              <h2 className="t-h2 mt-3">{d.iphone.title}</h2>
-              <p className="t-lead mt-5 text-muted">{d.iphone.lead}</p>
-            </Reveal>
-            <div className="mt-14 grid gap-5 lg:grid-cols-[1fr_1.35fr]">
-              <Reveal className="rounded-[24px] bg-white p-8 ring-1 ring-line sm:p-10">
-                <h3 className="text-[20px] font-semibold tracking-[-0.02em]">{d.iphone.stepsTitle}</h3>
-                <ol className="mt-6 space-y-5">
-                  {d.iphone.steps.map((s, i) => (
-                    <li key={s.b} className="flex gap-4">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[14px] font-semibold text-white">{i + 1}</span>
-                      <p className="pt-1 text-[15px] leading-relaxed text-muted"><span className="font-semibold text-fg">{s.b}</span> {s.t}</p>
-                    </li>
-                  ))}
-                </ol>
-                <div className="mt-9 border-t border-line pt-7">
-                  <h3 className="text-[16px] font-semibold">{d.iphone.plusTitle}</h3>
-                  <ul className="mt-4 space-y-3">
-                    {d.iphone.plus.map((p) => (
-                      <li key={p.b} className="flex gap-3 text-[15px] leading-relaxed text-muted">
-                        <Check className="mt-1 size-4 shrink-0 text-brand" strokeWidth={2.5} />
-                        <span><span className="font-semibold text-fg">{p.b}</span> {p.t}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <h3 className="mt-7 text-[16px] font-semibold">{d.iphone.minusTitle}</h3>
-                  <p className="mt-3 flex gap-3 text-[15px] leading-relaxed text-muted">
-                    <Minus className="mt-1 size-4 shrink-0 text-faint" strokeWidth={2.5} />
-                    {d.iphone.minus}
-                  </p>
-                </div>
-              </Reveal>
-              <Reveal className="relative min-h-[360px] overflow-hidden rounded-[24px] bg-[linear-gradient(180deg,#eef1f7_0%,#e2e7f0_100%)] ring-1 ring-line">
-                <Laptop className="absolute bottom-[10%] left-[5%] w-[78%]">
-                  <Screen src="/screens/mac-home.webp" alt={d.iphone.shotAlt} />
-                </Laptop>
-                <Phone className="absolute bottom-[6%] right-[6%] w-[24%]">
-                  <Screen src="/screens/iphone-home.webp" alt={d.shots.home} pos="top" />
-                </Phone>
-              </Reveal>
-            </div>
-          </div>
-        </section>
+        <HowItWorks d={d} />
 
         {/* FAQ */}
         <section id="faq" className="bg-canvas px-4 py-24 sm:py-36">

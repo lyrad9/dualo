@@ -1,9 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { createSocket } from "node:dgram";
-import { createWriteStream, existsSync, mkdirSync, type WriteStream } from "node:fs";
+import { createSocket, type Socket } from "node:dgram";
+import { createWriteStream, existsSync, mkdirSync, renameSync, type WriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { isAuthorized } from "./auth.ts";
@@ -20,7 +21,7 @@ import { notify } from "./notify.ts";
  * access units and send them to viewers (/ws/airplay), exactly like the PC's own screen.
  */
 
-const RTP_PORT = 5600;
+const RTP_PORT = Number(process.env.DUALO_RTP_PORT) || 5600;
 /**
  * The receiver: the official UxPlay (GPL, github.com/FDH2/UxPlay), built with MSYS2 and run as a
  * separate program. DUALO_UXPLAY points elsewhere if needed. Its folder (with GStreamer) goes on PATH.
@@ -82,18 +83,36 @@ let lastKey: Buffer | null = null; // newest keyframe AU (with SPS/PPS): new vie
 let width = 0;
 let height = 0;
 
+/**
+ * An iPhone sends one complete picture when it starts (or is turned), then only what changes, and nothing at
+ * all while its screen is still. So silence is not the end: UxPlay says when the mirroring starts and stops.
+ */
+let mirroring = false;
+/** The iPhone stopped answering UxPlay (gone from the Wi-Fi, locked…). */
+let lost = false;
+let announced = false;
+let lastAnnounce = 0;
+
 /** Another phone's screen takes the same road (android.ts). While it is shown, AirPlay waits. */
 let other: { name: string; model: string } | null = null;
-/** Everything since the newest keyframe: who opens the page then gets a clean picture at once. */
+/** Everything since the newest complete picture: who opens the page later then gets a clean picture. */
 let sinceKey: { frame: Buffer; ms: number }[] = [];
 let sinceKeySize = 0;
+const KEEP = 16 * 1024 * 1024; // about 2 minutes of a moving iPhone screen
+
+function forget(): void {
+  lastKey = null;
+  sinceKey = [];
+  sinceKeySize = 0;
+  au = [];
+  auTs = -1;
+  fu = null;
+  for (const v of viewers) v.needKey = true;
+}
 
 export function startOther(device: { name: string; model: string }): void {
   other = device;
-  lastKey = null;
-  sinceKey = [];
-  au = [];
-  for (const v of viewers) v.needKey = true;
+  forget();
 }
 /** One complete H.264 picture (Annex B) and its time in milliseconds. */
 export function feedOther(data: Buffer, ms: number): void {
@@ -104,16 +123,42 @@ export function feedOther(data: Buffer, ms: number): void {
 }
 export function endOther(): void {
   other = null;
-  lastKey = null;
-  sinceKey = [];
-  for (const v of viewers) v.needKey = true;
+  forget();
+}
+
+/** The iPhone's screen is being received. */
+function iphoneLive(): boolean {
+  const silence = Date.now() - lastPacket;
+  return lastKey !== null && (mirroring ? !(lost && silence > 4000) : silence < 3000);
+}
+
+/** The iPhone stopped mirroring: forget its picture, the pages go back to the instructions. */
+function endMirroring(): void {
+  if (!mirroring && !lastKey) return;
+  mirroring = false;
+  lost = false;
+  announced = false;
+  if (other) return;
+  forget();
+  for (const v of viewers) if (v.ws.readyState === v.ws.OPEN) v.ws.send(JSON.stringify({ t: "end" }));
+}
+
+function onReceiverLine(line: string): void {
+  // "connection request from iPhone de Léa (iPhone11,8)": who is mirroring, for the phone frame.
+  const m = /connection request from (.+?) \(((?:iPhone|iPad)[\d,]+)\)/.exec(line);
+  if (m) client = { name: m[1], model: m[2] };
+  else if (/raop_rtp_mirror starting mirroring/.test(line)) {
+    mirroring = true;
+    lost = false;
+  } else if (/raop_rtp_mirror->running is no longer true/.test(line)) endMirroring();
+  else if (/client may be offline/.test(line)) lost = true;
 }
 
 export function airplayStatus() {
   return {
     installed: features.airplay && existsSync(RECEIVER),
     running: receiverRunning,
-    streaming: other ? lastKey !== null : Date.now() - lastPacket < 3000,
+    streaming: other ? lastKey !== null : iphoneLive(),
     width,
     height,
     recording: recording !== null,
@@ -136,8 +181,17 @@ export function ensureReceiver(): void {
   if (Date.now() - lastStart < 20_000) return;
   lastStart = Date.now();
   const bin = dirname(RECEIVER);
-  const log = createWriteStream(join(CACHE_DIR, "uxplay.log"), { flags: "w" });
-  const child = spawn(RECEIVER, RECEIVER_ARGS, {
+  const logFile = join(CACHE_DIR, "uxplay.log");
+  try {
+    renameSync(logFile, join(CACHE_DIR, "uxplay-avant.log")); // the previous run stays readable after a crash
+  } catch {
+    /* first run */
+  }
+  const log = createWriteStream(logFile, { flags: "w" });
+  log.on("error", () => {}); // disk full: no log, but Dualo goes on
+  // A script stands in for UxPlay in the tests.
+  const script = /\.mjs$/.test(RECEIVER);
+  const child = spawn(script ? process.execPath : RECEIVER, script ? [RECEIVER, ...RECEIVER_ARGS] : RECEIVER_ARGS, {
     cwd: bin,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -145,18 +199,20 @@ export function ensureReceiver(): void {
   });
   child.stdout?.pipe(log);
   child.stderr?.pipe(log);
-  // "connection request from iPhone de Léa (iPhone11,8)": who is mirroring, for the phone frame.
-  child.stdout?.on("data", (d: Buffer) => {
-    const m = /connection request from (.+?) \(((?:iPhone|iPad)[\d,]+)\)/.exec(d.toString());
-    if (m) client = { name: m[1], model: m[2] };
-  });
+  if (child.stdout) createInterface({ input: child.stdout }).on("line", onReceiverLine);
+  if (child.stderr) createInterface({ input: child.stderr }).on("line", onReceiverLine);
   receiver = child;
   receiverRunning = true;
   child.on("exit", (code) => {
     receiver = null;
     receiverRunning = false;
-    console.warn(`[airplay] UxPlay s'est arrêté (code ${code})`);
-    if (!stopping) setTimeout(ensureReceiver, 20_000).unref();
+    endMirroring();
+    console.warn(`[airplay] ${new Date().toLocaleString("fr-FR")} UxPlay s'est arrêté (code ${code})`);
+    if (stopping) return;
+    // It was working: back at once, the iPhone only has to choose Dualo again. Otherwise wait a little.
+    const worked = Date.now() - lastStart > 30_000;
+    if (worked) lastStart = 0;
+    setTimeout(ensureReceiver, worked ? 1500 : 20_000).unref();
   });
   child.on("error", (e) => console.warn(`[airplay] ${e.message}`));
 }
@@ -179,7 +235,6 @@ const START = Buffer.from([0, 0, 0, 1]);
 let au: Buffer[] = [];
 let auTs = -1;
 let fu: Buffer[] | null = null;
-let wasStreaming = false;
 
 function hex2(n: number) {
   return n.toString(16).padStart(2, "0");
@@ -248,20 +303,28 @@ function emit(ms = performance.now()) {
     }
   }
   if (key) lastKey = data;
-  if (recording) {
-    if (recTimed) recTimed.write(data, key, ms);
-    else recording.write(data);
-    recFrames++;
-  }
+  recTimed?.write(data, key, ms);
   const frame = Buffer.concat([Buffer.from([key ? 1 : 0]), data]);
-  if (other) {
-    if (key) [sinceKey, sinceKeySize] = [[], 0];
+  if (key) [sinceKey, sinceKeySize] = [[], 0];
+  if (key || sinceKey.length) {
     sinceKey.push({ frame, ms });
     sinceKeySize += frame.length;
+    if (sinceKeySize > KEEP) [sinceKey, sinceKeySize] = [[], 0]; // too long: only the complete picture is left
+  }
+  if (key && !other && !announced) {
+    announced = true;
+    if (Date.now() - lastAnnounce > 60_000) notify({ to: "pc", kind: "device", title: "Recopie de l'iPhone en cours", body: "L'écran de l'iPhone s'affiche dans Dualo › Écran de l'iPhone.", link: "#/iphone" });
+    lastAnnounce = Date.now();
   }
   for (const v of viewers) {
     if (v.ws.readyState !== v.ws.OPEN) continue;
-    if (v.ws.bufferedAmount > 2_000_000) v.needKey = true;
+    if (other) {
+      if (v.ws.bufferedAmount > 2_000_000 + KEEP) v.needKey = true;
+    } else if (v.ws.bufferedAmount > 2 * KEEP) {
+      // An iPhone will not send another complete picture: this page starts again from what we kept.
+      v.ws.close(1013, "trop lent");
+      continue;
+    }
     if (v.needKey) {
       if (!key) continue;
       v.needKey = false;
@@ -271,14 +334,10 @@ function emit(ms = performance.now()) {
   }
 }
 
-const udp = createSocket("udp4");
-udp.on("message", (pkt) => {
+function onPacket(pkt: Buffer): void {
   if (other || pkt.length < 13 || pkt[0] >> 6 !== 2) return;
-  if (!wasStreaming || Date.now() - lastPacket > 5000) {
-    wasStreaming = true;
-    notify({ to: "pc", kind: "device", title: "Recopie de l'iPhone en cours", body: "L'écran de l'iPhone s'affiche dans Dualo › Écran de l'iPhone.", link: "#/iphone" });
-  }
   lastPacket = Date.now();
+  lost = false;
   const cc = pkt[0] & 0x0f;
   const ext = (pkt[0] >> 4) & 1;
   const marker = pkt[1] >> 7;
@@ -315,61 +374,84 @@ udp.on("message", (pkt) => {
     emit();
     auTs = -1;
   }
-});
-udp.on("error", (e) => console.warn(`[airplay] port ${RTP_PORT} : ${e.message}`));
-udp.bind(RTP_PORT, "127.0.0.1");
+}
+
+/** The previous Dualo may still hold the port for a moment (update, restart): try until it is free. */
+function openPort(): void {
+  const udp: Socket = createSocket("udp4");
+  udp.on("message", onPacket);
+  udp.on("error", (e) => {
+    console.warn(`[airplay] port ${RTP_PORT} : ${e.message}`);
+    udp.close();
+    setTimeout(openPort, 2000).unref();
+  });
+  udp.bind(RTP_PORT, "127.0.0.1", () => {
+    try {
+      udp.setRecvBufferSize(4 * 1024 * 1024); // a complete picture comes in one burst: lose nothing of it
+    } catch {
+      /* the system's own size */
+    }
+  });
+}
+openPort();
 
 // ---------- recording ----------
 
 let recording: WriteStream | null = null;
 let recordingFile = "";
 let recName = "iPhone";
-let recFrames = 0;
-let recStart = 0;
-/** Android only sends a picture when something moves: its recordings keep the time of each one. */
+/** Phones only send a picture when something moves: recordings keep the time of each one. */
 let recTimed: FlvWriter | null = null;
+/** iPhone: time of the first picture written (it can be long before the button was pressed), and of the button. */
+let recFrom: { first: number; at: number } | null = null;
 
 export function startRecording(): string {
   if (recording) return recordingFile;
   const dir = join(CACHE_DIR, "airplay");
   mkdirSync(dir, { recursive: true });
-  recordingFile = join(dir, `rec-${Date.now()}.${other ? "flv" : "h264"}`);
+  recordingFile = join(dir, `rec-${Date.now()}.flv`);
   recording = createWriteStream(recordingFile);
-  recTimed = other ? new FlvWriter(recording, spsSize) : null;
+  recording.on("error", (e) => console.warn(`[airplay] enregistrement : ${e.message}`)); // disk full
+  recTimed = new FlvWriter(recording, spsSize);
   recName = other ? other.name : "iPhone";
-  recFrames = 0;
-  recStart = Date.now();
   // From the last complete picture, or the first seconds would be missing.
-  if (recTimed) for (const { frame, ms } of sinceKey) recTimed.write(frame.subarray(1), frame[0] === 1, ms);
-  else if (lastKey) {
-    recording.write(lastKey); // start on a keyframe
-    recFrames++;
-  }
+  const now = performance.now();
+  if (!sinceKey.length && lastKey) recTimed.write(lastKey, true, now);
+  for (const { frame, ms } of sinceKey) recTimed.write(frame.subarray(1), frame[0] === 1, ms);
+  recFrom = other ? null : { first: sinceKey[0]?.ms ?? now, at: now };
   return recordingFile;
 }
 
 /** The phone was turned while filming: a video has one size, so every picture is fitted into the first one. */
-const upright = ([w, h]: [number, number]) => [
-  "-vf", `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:-1:-1,setsar=1`,
+const fitted = ([w, h]: [number, number]) => `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:-1:-1,setsar=1`;
+const encoded = (filter: string) => [
+  "-vf", filter,
   "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
 ];
 
-/** Stop and turn the raw H.264 into an MP4 in Videos\Dualo. */
+/** Stop and turn the recording into an MP4 in Videos\Dualo. */
 export async function stopRecording(): Promise<string | null> {
   if (!recording) return null;
   const raw = recordingFile;
-  // Raw H.264 has no timestamps: use the frame rate actually received (iPhones send 30 to 60 i/s).
-  const rate = Math.min(60, Math.max(1, recFrames / Math.max(0.5, (Date.now() - recStart) / 1000)));
-  await new Promise<void>((r) => recording!.end(() => r()));
-  recording = null;
   const timed = recTimed;
   recTimed = null;
+  const file = recording;
+  const stoppedAt = performance.now();
+  await new Promise<void>((r) => (file.destroyed ? r() : file.end(() => r())));
+  recording = null;
+  let how = timed?.turned ? encoded(fitted(timed.turned)) : ["-c", "copy"];
+  if (recFrom) {
+    // Only what was on screen between the two presses of the button, still moments included.
+    const s = (ms: number) => (Math.max(0, ms) / 1000).toFixed(3);
+    const cut = `tpad=stop_mode=clone:stop=-1,trim=start=${s(recFrom.at - recFrom.first)}:end=${s(stoppedAt - recFrom.first)},setpts=PTS-STARTPTS`;
+    how = encoded([timed?.turned ? fitted(timed.turned) : "", "fps=30", cut].filter(Boolean).join(","));
+  }
   const outDir = join(FOLDERS.videos, "Dualo");
   mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
   const out = join(outDir, `${recName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").trim() || "Android"} ${stamp}.mp4`);
   await new Promise<void>((done) => {
-    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", ...(timed ? [] : ["-r", rate.toFixed(3)]), "-i", raw, ...(timed?.turned ? upright(timed.turned) : ["-c", "copy"]), out], { windowsHide: true });
+    const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", raw, ...how, out], { windowsHide: true });
     p.on("exit", () => done());
     p.on("error", () => done());
   });
@@ -384,15 +466,12 @@ wss.on("connection", (ws: WebSocket) => {
   const v: Viewer = { ws, needKey: true };
   viewers.add(v);
   ensureReceiver();
-  // Start right away from the last keyframe if we have one.
-  if (other && sinceKey.length && sinceKeySize < 1_500_000) {
+  // Start right away from the last complete picture and all that changed since, even if the screen is still.
+  if (lastKey && (other || iphoneLive())) {
     v.needKey = false;
     ws.send(JSON.stringify({ t: "config", codec: codecString, width, height, device: other ?? client }));
-    for (const { frame } of sinceKey) ws.send(frame, { binary: true });
-  } else if (!other && lastKey && Date.now() - lastPacket < 3000) {
-    v.needKey = false;
-    ws.send(JSON.stringify({ t: "config", codec: codecString, width, height, device: other ?? client }));
-    ws.send(Buffer.concat([Buffer.from([1]), lastKey]), { binary: true });
+    if (sinceKey.length) for (const { frame } of sinceKey) ws.send(frame, { binary: true });
+    else ws.send(Buffer.concat([Buffer.from([1]), lastKey]), { binary: true });
   }
   ws.on("close", () => viewers.delete(v));
 });

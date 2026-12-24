@@ -5,6 +5,7 @@ import { AndroidGuide } from "./AndroidGuide";
 import { api } from "./api";
 import { Segmented } from "./controls";
 import { PhoneFrame, phoneStyle } from "./PhoneFrame";
+import { watchPhone } from "./phoneStream";
 import { Spinner } from "./ui";
 
 type Status = { installed: boolean; running: boolean; streaming: boolean; width: number; height: number; recording: boolean; device?: { name: string; model: string } | null };
@@ -45,57 +46,31 @@ export function useAirplay(local: boolean, enabled = true) {
   useEffect(() => {
     if (!supported || !enabled) return;
     let frames = 0;
-    let decoder: VideoDecoder | null = null;
-    const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/airplay`);
-    ws.binaryType = "arraybuffer";
-    ws.onmessage = (e) => {
-      if (typeof e.data === "string") {
-        const m = JSON.parse(e.data);
-        if (m.t === "config") {
-          // Whose screen this is, without waiting for the next status.
-          if (m.device) setStatus((s) => s && { ...s, device: m.device });
-          try {
-            decoder?.close();
-          } catch {
-            /* closed */
+    const stop = watchPhone({
+      picture: (f) => {
+        const c = canvas.current;
+        if (c) {
+          if (c.width !== f.displayWidth || c.height !== f.displayHeight) {
+            c.width = f.displayWidth;
+            c.height = f.displayHeight;
           }
-          decoder = new VideoDecoder({
-            output: (f) => {
-              const c = canvas.current;
-              if (c) {
-                if (c.width !== f.displayWidth || c.height !== f.displayHeight) {
-                  c.width = f.displayWidth;
-                  c.height = f.displayHeight;
-                  setSize({ w: f.displayWidth, h: f.displayHeight });
-                }
-                c.getContext("2d")!.drawImage(f, 0, 0);
-              }
-              f.close();
-              frames++;
-              setLive(true);
-            },
-            error: () => {},
-          });
-          decoder.configure({ codec: m.codec, optimizeForLatency: true });
+          c.getContext("2d")!.drawImage(f, 0, 0);
         }
-        return;
-      }
-      const buf = new Uint8Array(e.data as ArrayBuffer);
-      if (!decoder || decoder.state !== "configured") return;
-      decoder.decode(new EncodedVideoChunk({ type: buf[0] === 1 ? "key" : "delta", timestamp: performance.now() * 1000, data: buf.subarray(1) }));
-    };
+        setSize((s) => (s.w === f.displayWidth && s.h === f.displayHeight ? s : { w: f.displayWidth, h: f.displayHeight }));
+        frames++;
+        setLive(true);
+      },
+      ended: () => setLive(false),
+      // Whose screen this is, without waiting for the next status.
+      device: (d) => setStatus((s) => s && { ...s, device: d }),
+    });
     const t = setInterval(() => {
       setFps(frames);
       frames = 0;
     }, 1000);
     return () => {
       clearInterval(t);
-      ws.close();
-      try {
-        decoder?.close();
-      } catch {
-        /* closed */
-      }
+      stop();
     };
   }, [supported, enabled]);
 

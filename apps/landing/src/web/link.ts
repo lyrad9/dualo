@@ -1,0 +1,445 @@
+/*
+ * Liaison directe entre deux navigateurs (WebRTC), pour la version web de Dualo.
+ * La page qui affiche le code est l'hôte ; celle qui le lit est l'invité. L'hôte doit accepter.
+ * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu.
+ */
+export type Phase = "opening" | "waiting" | "expired" | "asking" | "joining" | "connecting" | "on" | "lost" | "refused" | "badcode" | "failed" | "offline";
+
+export type Item = {
+  id: string;
+  dir: "in" | "out";
+  kind: "file" | "text";
+  name: string;
+  size: number;
+  type: string;
+  done: number;
+  state: "wait" | "move" | "done" | "stopped" | "error";
+  at: number;
+  text?: string;
+  url?: string;
+  blob?: Blob;
+  saved?: boolean;
+};
+
+export type State = { phase: Phase; code: string; host: boolean; peer: string; ask: string; items: Item[] };
+
+type Ctl =
+  | { t: "hi"; name: string }
+  | { t: "text"; id: string; text: string }
+  | { t: "file"; id: string; name: string; size: number; type: string }
+  | { t: "end"; id: string }
+  | { t: "abort"; id: string }
+  | { t: "stop"; id: string }
+  | { t: "got"; id: string }
+  | { t: "bye" };
+
+const CHUNK = 64 * 1024 - 1024; // Safari n'accepte pas plus de 64 Ko par message
+const HIGH = 4 * 1024 * 1024;
+const LOW = 1024 * 1024;
+const FOLD = 16 * 1024 * 1024; // au-delà, les morceaux passent dans un Blob, que le navigateur peut ranger sur le disque
+const IDLE = 10 * 60_000;
+const ICE: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
+export const MAX_TEXT = 15_000;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/* Un fichier reçu ne doit jamais pouvoir s'ouvrir comme une page de ce site. */
+const SAFE = /^(image\/(?!svg)[\w.+-]+|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf)$/;
+const safeType = (t: string) => (SAFE.test(t) ? t : "application/octet-stream");
+
+async function relay<T>(body: Record<string, unknown>): Promise<{ status: number; data: T | null }> {
+  try {
+    const r = await fetch("/api/relay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: r.status, data: r.ok ? ((await r.json()) as T) : null };
+  } catch {
+    return { status: 0, data: null };
+  }
+}
+
+/** Attend que le navigateur ait trouvé ses adresses, sans dépasser 2,5 s. */
+function gathered(pc: RTCPeerConnection) {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise<void>((done) => {
+    const end = () => (pc.removeEventListener("icegatheringstatechange", on), clearTimeout(t), done());
+    const on = () => pc.iceGatheringState === "complete" && end();
+    const t = setTimeout(end, 2500);
+    pc.addEventListener("icegatheringstatechange", on);
+  });
+}
+
+const START: State = { phase: "opening", code: "", host: true, peer: "", ask: "", items: [] };
+
+export class Link {
+  private state = START;
+  private subs = new Set<() => void>();
+  private run = 0; // chaque nouveau rôle annule les boucles du précédent
+  private pc: RTCPeerConnection | null = null;
+  private dc: RTCDataChannel | null = null;
+  private token = "";
+  private id = "";
+  private approved = new Set<string>();
+  private decide: ((ok: boolean) => void) | null = null;
+  private files = new Map<string, File>();
+  private pumping = false;
+  private halted = new Set<string>();
+  private inbox: { id: string; size: number; type: string; got: number; parts: BlobPart[]; loose: number; shown: number } | null = null;
+
+  constructor(private me: string) {}
+
+  subscribe = (fn: () => void) => (this.subs.add(fn), () => void this.subs.delete(fn));
+  get = () => this.state;
+  private set(p: Partial<State>) {
+    this.state = { ...this.state, ...p };
+    this.subs.forEach((f) => f());
+  }
+  private item(id: string, p: Partial<Item>) {
+    this.set({ items: this.state.items.map((i) => (i.id === id ? { ...i, ...p } : i)) });
+  }
+  private find = (id: string) => this.state.items.find((i) => i.id === id);
+
+  /** Arrête tout : les boucles d'attente s'éteignent au prochain tour. */
+  end() {
+    this.run++;
+    this.drop();
+  }
+
+  /* ------------------------------------------------ hôte */
+  async host(fresh = false) {
+    const run = ++this.run;
+    this.drop();
+    this.set({ phase: "opening", host: true, code: "", peer: "", ask: "" });
+    let old: { code?: string; token?: string; approved?: string[] } = {};
+    if (!fresh) try { old = JSON.parse(sessionStorage.getItem("dualo-host") ?? "{}"); } catch {}
+    const r = await relay<{ code: string; token: string }>({ op: "open", code: old.code, token: old.token });
+    if (run !== this.run) return;
+    if (!r.data) return this.set({ phase: "offline" });
+    const { code, token } = r.data;
+    this.token = token;
+    this.approved = new Set(code === old.code ? old.approved : []);
+    this.keep(code);
+    this.set({ phase: "waiting", code });
+    this.wait(run, code);
+  }
+  private keep(code: string) {
+    try { sessionStorage.setItem("dualo-host", JSON.stringify({ code, token: this.token, approved: [...this.approved] })); } catch {}
+  }
+
+  /** Guette les demandes tant que personne n'est relié, puis reprend si la liaison tombe. */
+  private async wait(run: number, code: string) {
+    let since = Date.now(), seen = "", misses = 0;
+    while (run === this.run) {
+      if (this.state.phase === "on") { since = Date.now(); await sleep(1000); continue; }
+      if (Date.now() - since > IDLE) return this.set({ phase: "expired" });
+      const r = await relay<{ guest: { id: string; n: string; name: string } | null }>({ op: "wait", code, token: this.token });
+      if (run !== this.run) return;
+      if (r.status === 410) return this.set({ phase: "expired" });
+      if (!r.data) { if (++misses > 5) return this.set({ phase: "offline" }); await sleep(2000); continue; }
+      misses = 0;
+      const g = r.data.guest;
+      if (g && g.n !== seen) {
+        seen = g.n;
+        let ok = this.approved.has(g.id);
+        if (!ok) {
+          this.set({ phase: "asking", ask: g.name });
+          ok = await new Promise<boolean>((res) => (this.decide = res));
+          this.decide = null;
+          if (run !== this.run) return;
+        }
+        if (!ok) {
+          await relay({ op: "refuse", code, token: this.token, id: g.id, n: g.n });
+          this.set({ phase: "waiting", ask: "" });
+        } else {
+          this.approved.add(g.id);
+          this.keep(code);
+          this.set({ phase: "connecting", ask: "", peer: g.name });
+          const linked = await this.offer(run, code, g.id, g.n);
+          if (run !== this.run) return;
+          if (!linked) this.set({ phase: "failed" });
+        }
+        since = Date.now();
+      }
+      await sleep(this.state.phase === "failed" ? 2500 : 1400);
+    }
+  }
+  answerAsk(ok: boolean) { this.decide?.(ok); }
+
+  private async offer(run: number, code: string, id: string, n: string) {
+    const pc = this.fresh();
+    this.wire(pc.createDataChannel("dualo", { ordered: true }), pc);
+    await pc.setLocalDescription(await pc.createOffer());
+    await gathered(pc);
+    if (run !== this.run) return false;
+    await relay({ op: "offer", code, token: this.token, id, n, sdp: pc.localDescription!.sdp });
+    const end = Date.now() + 30_000;
+    let set = false;
+    while (run === this.run && Date.now() < end && pc.connectionState !== "failed") {
+      if (this.state.phase === "on") return true;
+      if (!set) {
+        const r = await relay<{ answer: { n: string; sdp: string } | null }>({ op: "wait", code, token: this.token, id });
+        if (r.data?.answer?.n === n) {
+          set = true;
+          try { await pc.setRemoteDescription({ type: "answer", sdp: r.data.answer.sdp }); } catch { return false; }
+        }
+      }
+      await sleep(set ? 200 : 700);
+    }
+    return this.state.phase === "on";
+  }
+
+  /* ------------------------------------------------ invité */
+  async join(code: string, again = false) {
+    const run = ++this.run;
+    this.drop();
+    if (!this.id) {
+      try { this.id = sessionStorage.getItem("dualo-guest") ?? ""; } catch {}
+      if (!/^[a-f0-9]{32}$/.test(this.id)) this.id = hex();
+      try { sessionStorage.setItem("dualo-guest", this.id); } catch {}
+    }
+    const n = hex();
+    this.set({ phase: again ? "lost" : "joining", host: false, code, ask: "" });
+    const r = await relay({ op: "join", code, id: this.id, n, name: this.me });
+    if (run !== this.run) return;
+    if (r.status === 404) return this.set({ phase: "badcode" });
+    if (!r.data) return this.set({ phase: "offline" });
+    const end = Date.now() + (again ? 60_000 : 180_000);
+    while (run === this.run && Date.now() < end) {
+      const p = await relay<{ offer: { sdp?: string; refused?: boolean } | null }>({ op: "poll", code, id: this.id, n });
+      if (run !== this.run) return;
+      const o = p.data?.offer;
+      if (o?.refused) return this.set({ phase: "refused" });
+      if (o?.sdp) {
+        if (!again) this.set({ phase: "connecting" });
+        const pc = this.fresh();
+        pc.ondatachannel = (e) => this.wire(e.channel, pc);
+        try {
+          await pc.setRemoteDescription({ type: "offer", sdp: o.sdp });
+          await pc.setLocalDescription(await pc.createAnswer());
+        } catch { return this.set({ phase: "failed" }); }
+        await gathered(pc);
+        if (run !== this.run) return;
+        await relay({ op: "answer", code, id: this.id, n, sdp: pc.localDescription!.sdp });
+        const stop = Date.now() + 25_000;
+        while (run === this.run && Date.now() < stop && this.state.phase !== "on" && pc.connectionState !== "failed") await sleep(200);
+        if (run === this.run && this.state.phase !== "on") this.set({ phase: "failed" });
+        return;
+      }
+      await sleep(1000);
+    }
+    if (run === this.run) this.set({ phase: "failed" });
+  }
+
+  /* ------------------------------------------------ connexion */
+  private fresh() {
+    this.drop();
+    const pc = new RTCPeerConnection(ICE);
+    this.pc = pc;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    pc.onconnectionstatechange = () => {
+      clearTimeout(timer);
+      if (this.pc !== pc) return;
+      if (pc.connectionState === "failed") this.lost(pc);
+      if (pc.connectionState === "disconnected") timer = setTimeout(() => this.pc === pc && pc.connectionState === "disconnected" && this.lost(pc), 5000);
+    };
+    return pc;
+  }
+  private drop() {
+    const { pc, dc } = this;
+    this.pc = null;
+    this.dc = null;
+    this.inbox = null;
+    try { dc?.close(); } catch {}
+    try { pc?.close(); } catch {}
+  }
+  private wire(dc: RTCDataChannel, pc: RTCPeerConnection) {
+    this.dc = dc;
+    dc.binaryType = "arraybuffer";
+    dc.bufferedAmountLowThreshold = LOW;
+    const open = () => {
+      if (this.dc !== dc) return;
+      this.set({ phase: "on" });
+      this.send({ t: "hi", name: this.me });
+      this.pump();
+    };
+    dc.onopen = open;
+    dc.onclose = () => this.dc === dc && this.lost(pc);
+    dc.onmessage = (e) => this.dc === dc && this.receive(e.data);
+    if (dc.readyState === "open") open();
+  }
+  private lost(pc: RTCPeerConnection) {
+    if (this.pc !== pc) return;
+    const was = this.state.phase === "on";
+    this.drop();
+    if (!was) return;
+    // les envois en cours repartiront du début ; les réceptions en cours sont annoncées de nouveau par l'autre appareil
+    this.set({
+      phase: "lost",
+      items: this.state.items.filter((i) => i.dir === "out" || i.state !== "move").map((i) => (i.dir === "out" && i.state === "move" ? { ...i, state: "wait", done: 0 } : i)),
+    });
+    if (!this.state.host) this.join(this.state.code, true);
+  }
+  /** Coupe la liaison des deux côtés. */
+  leave() {
+    this.send({ t: "bye" });
+    const { host, code } = this.state;
+    if (host) relay({ op: "close", code, token: this.token });
+    setTimeout(() => this.host(true), 150); // le temps que « bye » parte
+  }
+  private send(m: Ctl) {
+    try {
+      if (this.dc?.readyState === "open") this.dc.send(JSON.stringify(m));
+    } catch {}
+  }
+
+  /* ------------------------------------------------ envoi */
+  addFiles(list: Iterable<File>) {
+    const items: Item[] = [];
+    for (const f of list) {
+      const id = hex();
+      this.files.set(id, f);
+      items.push({ id, dir: "out", kind: "file", name: f.name || "fichier", size: f.size, type: f.type, done: 0, state: "wait", at: Date.now(), url: /^image\/(?!svg)/.test(f.type) ? URL.createObjectURL(f) : undefined });
+    }
+    if (!items.length) return;
+    this.set({ items: [...items.reverse(), ...this.state.items] });
+    this.pump();
+  }
+  sendText(text: string) {
+    const t = text.trim().slice(0, MAX_TEXT);
+    if (!t || this.dc?.readyState !== "open") return false;
+    const id = hex();
+    this.send({ t: "text", id, text: t });
+    this.set({ items: [{ id, dir: "out", kind: "text", name: "", size: 0, type: "", done: 0, state: "done", at: Date.now(), text: t }, ...this.state.items] });
+    return true;
+  }
+  stop(id: string) {
+    const i = this.find(id);
+    if (!i || (i.state !== "wait" && i.state !== "move")) return;
+    if (i.dir === "in") {
+      this.send({ t: "stop", id });
+      if (this.inbox?.id === id) this.inbox = null;
+    } else this.halted.add(id);
+    this.item(id, { state: "stopped" });
+  }
+  retry(id: string) {
+    if (!this.files.has(id)) return;
+    this.halted.delete(id);
+    this.item(id, { state: "wait", done: 0 });
+    this.pump();
+  }
+  remove(id: string) {
+    const i = this.find(id);
+    if (!i) return;
+    this.stop(id);
+    if (i.url) URL.revokeObjectURL(i.url);
+    this.files.delete(id);
+    this.set({ items: this.state.items.filter((x) => x.id !== id) });
+  }
+  saved(id: string) { this.item(id, { saved: true }); }
+
+  private async pump() {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      for (;;) {
+        const dc = this.dc;
+        const next = this.state.items.findLast((i) => i.dir === "out" && i.kind === "file" && i.state === "wait");
+        if (!next || dc?.readyState !== "open") return;
+        const file = this.files.get(next.id)!;
+        this.item(next.id, { state: "move", done: 0 });
+        this.send({ t: "file", id: next.id, name: next.name.slice(0, 250), size: file.size, type: file.type.slice(0, 100) });
+        let ok = true, shown = 0;
+        try {
+          // on lit par blocs d'un Mo : bien plus rapide qu'une lecture par morceau
+          for (let at = 0; at < file.size && ok; at += 1024 * 1024 - ((1024 * 1024) % CHUNK)) {
+            const size = 1024 * 1024 - ((1024 * 1024) % CHUNK);
+            const buf = await file.slice(at, at + size).arrayBuffer();
+            for (let k = 0; k < buf.byteLength && ok; k += CHUNK) {
+              if (dc.bufferedAmount > HIGH) await this.drain(dc);
+              if (this.dc !== dc || dc.readyState !== "open") return; // liaison perdue : lost() l'a déjà remis en attente
+              if (this.halted.has(next.id)) { ok = false; break; }
+              dc.send(buf.slice(k, k + CHUNK));
+              if (Date.now() - shown > 120) {
+                shown = Date.now();
+                this.item(next.id, { done: Math.max(0, at + k + CHUNK - dc.bufferedAmount) });
+              }
+            }
+          }
+        } catch {
+          // fichier déplacé ou effacé pendant l'envoi
+          if (this.dc !== dc) return;
+          ok = false;
+          this.item(next.id, { state: "error" });
+        }
+        this.halted.delete(next.id);
+        this.send({ t: ok ? "end" : "abort", id: next.id });
+      }
+    } finally {
+      this.pumping = false;
+      // la liaison a pu revenir pendant que cette boucle se terminait
+      if (this.dc?.readyState === "open" && this.state.items.some((i) => i.dir === "out" && i.kind === "file" && i.state === "wait")) this.pump();
+    }
+  }
+  private drain(dc: RTCDataChannel) {
+    return new Promise<void>((done) => {
+      const end = () => (dc.removeEventListener("bufferedamountlow", end), dc.removeEventListener("close", end), clearInterval(t), done());
+      // une connexion fermée de notre côté n'émet pas toujours « close »
+      const t = setInterval(() => (this.dc !== dc || dc.readyState !== "open" || dc.bufferedAmount <= LOW) && end(), 500);
+      dc.addEventListener("bufferedamountlow", end);
+      dc.addEventListener("close", end);
+    });
+  }
+
+  /* ------------------------------------------------ réception */
+  private receive(data: string | ArrayBuffer) {
+    if (typeof data !== "string") {
+      const b = this.inbox;
+      if (!b) return; // réception annulée : on ignore ce qui était déjà en route
+      b.got += data.byteLength;
+      if (b.got > b.size) {
+        this.inbox = null;
+        this.send({ t: "stop", id: b.id });
+        return this.item(b.id, { state: "error" });
+      }
+      b.parts.push(data);
+      b.loose += data.byteLength;
+      if (b.loose > FOLD) { b.parts = [new Blob(b.parts)]; b.loose = 0; }
+      if (Date.now() - b.shown > 120) { b.shown = Date.now(); this.item(b.id, { done: b.got }); }
+      return;
+    }
+    let m: Ctl;
+    try { m = JSON.parse(data); } catch { return; }
+    const now = Date.now();
+    if (m.t === "hi") return this.set({ peer: String(m.name).slice(0, 40) });
+    if (m.t === "bye") return void this.host(true);
+    if (m.t === "text") {
+      return this.set({ items: [{ id: String(m.id), dir: "in", kind: "text", name: "", size: 0, type: "", done: 0, state: "done", at: now, text: String(m.text).slice(0, MAX_TEXT) }, ...this.state.items] });
+    }
+    if (m.t === "file") {
+      const size = Number(m.size), id = String(m.id);
+      if (!Number.isFinite(size) || size < 0) return;
+      const type = safeType(String(m.type));
+      this.inbox = { id, size, type, got: 0, parts: [], loose: 0, shown: 0 };
+      const row: Item = { id, dir: "in", kind: "file", name: String(m.name).slice(0, 250), size, type, done: 0, state: "move", at: now };
+      return this.set({ items: [row, ...this.state.items.filter((i) => i.id !== id)] });
+    }
+    if (m.t === "end") {
+      const b = this.inbox;
+      if (!b || b.id !== m.id) return;
+      this.inbox = null;
+      if (b.got !== b.size) return this.item(b.id, { state: "error" });
+      const blob = new Blob(b.parts, { type: b.type });
+      this.item(b.id, { state: "done", done: b.size, blob, url: URL.createObjectURL(blob) });
+      return this.send({ t: "got", id: b.id });
+    }
+    if (m.t === "abort") {
+      if (this.inbox?.id === m.id) this.inbox = null;
+      const i = this.find(m.id);
+      if (i?.dir === "in" && i.state === "move") this.item(m.id, { state: "stopped" });
+      return;
+    }
+    const out = this.find(m.id);
+    if (out?.dir !== "out") return;
+    if (m.t === "got") this.item(m.id, { state: "done", done: out.size });
+    if (m.t === "stop" && (out.state === "move" || out.state === "wait")) { this.halted.add(m.id); this.item(m.id, { state: "stopped" }); }
+  }
+}
