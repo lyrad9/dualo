@@ -23,7 +23,7 @@ export function AndroidGuide() {
   if (!s.installed) {
     return (
       <p className="text-muted-foreground">
-        {pcOs() === "windows" ? <>La recopie Android n'est pas installée : ajoute-la dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.</> : "Le programme de recopie Android est absent de cette installation."}
+        {pcOs() === "windows" ? <>La recopie Android n'est pas installée : ajoute-la dans <a className="text-brand underline" href="#/settings/composants">Réglages › Composants</a>.</> : "Le programme de recopie Android est absent de cette installation."}
       </p>
     );
   }

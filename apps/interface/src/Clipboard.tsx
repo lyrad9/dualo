@@ -60,7 +60,7 @@ export function ClipboardPage({ local }: { local: boolean }) {
   if (clip && !clip.enabled) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-10 text-sm text-muted-foreground">
-        Le presse-papiers partagé est désactivé. {local ? <a className="text-primary underline" href="#/settings">Réglages</a> : "Active-le dans les réglages du PC."}
+        Le presse-papiers partagé est désactivé. {local ? <a className="text-primary underline" href="#/settings/partage">Réglages</a> : "Active-le dans les réglages du PC."}
       </div>
     );
   }

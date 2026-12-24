@@ -5,6 +5,7 @@ import { renderSVG } from "uqr";
 import type { WebText } from "@/content/web";
 import { Logo } from "@/components/Logo";
 import { Phone } from "@/components/devices";
+import { NetworkHelp } from "./NetworkHelp";
 import { Link, MAX_TEXT, type Item, type State } from "./link";
 
 const CODE = /^[A-HJKMNP-Z2-9]{6}$/;
@@ -51,7 +52,7 @@ function useLink() {
   return { link, s };
 }
 
-export function WebApp({ t }: { t: WebText }) {
+export function WebApp({ t, relay }: { t: WebText; relay: boolean }) {
   const { link, s } = useLink();
   const [phone, setPhone] = useState(false);
   useEffect(() => setPhone(isPhone()), []);
@@ -117,7 +118,7 @@ export function WebApp({ t }: { t: WebText }) {
         )}
       </main>
 
-      <p className="relative z-10 mx-auto max-w-[640px] px-5 pb-7 text-center text-[13px] leading-relaxed text-muted">{t.privacy}</p>
+      <p className="relative z-10 mx-auto max-w-[640px] px-5 pb-7 text-center text-[13px] leading-relaxed text-muted">{relay ? t.privacyRelay : t.privacy}</p>
       {s.phase === "asking" && link && <Ask t={t} name={s.ask} onAnswer={(ok) => link.answerAsk(ok)} />}
     </div>
   );
@@ -182,6 +183,7 @@ function Start({ t, s, phone, onJoin, onNew }: { t: WebText; s: State; phone: bo
         <h1 className="t-h2">{t.titlePhone}</h1>
         <p className="mt-4 text-[17px] leading-relaxed text-muted">{t.leadPhone}</p>
         <div className="mt-7"><JoinForm t={t} onJoin={onJoin} /></div>
+        <NetworkHelp t={t} />
         <p className="mb-5 mt-12 text-[15px] text-muted">{t.showMine}</p>
         <div className="mb-7 w-[210px] rounded-[24px] bg-white p-5 shadow-[0_24px_50px_-30px_rgb(11_16_32/0.5)]">{qr}</div>
         {code}
@@ -207,6 +209,7 @@ function Start({ t, s, phone, onJoin, onNew }: { t: WebText; s: State; phone: bo
         </div>
         <p className="mb-3 mt-12 text-[15px] text-muted">{t.haveCode}</p>
         <JoinForm t={t} onJoin={onJoin} />
+        <NetworkHelp t={t} />
       </div>
       <div className="mx-auto w-[260px] lg:w-[300px]">
         <Phone>
@@ -231,6 +234,7 @@ function Status({ t, s, onRetry, onBack }: { t: WebText; s: State; onRetry: () =
       <p className="mt-4 max-w-[460px] text-[17px] leading-relaxed text-muted">{body}</p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
         {!busy && s.phase !== "badcode" && <button type="button" onClick={onRetry} className="btn-primary h-12 px-6 text-[15px] font-semibold">{t.retry}</button>}
+        {s.phase === "failed" && <NetworkHelp t={t} button />}
         <button type="button" onClick={onBack} className="btn-secondary h-12 px-5 text-[15px] font-semibold">{busy ? t.cancel : t.back}</button>
       </div>
     </div>

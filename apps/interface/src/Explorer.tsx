@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CloudUpload, Download, FolderOpen, Trash2, FolderPlus, Play, RefreshCw, Search, X,
+  CloudDownload, CloudUpload, Download, FolderOpen, Trash2, FolderPlus, Play, RefreshCw, Search, X,
 } from "lucide-react";
 import { api, fileUrl, formatDate, formatSize, thumbUrl, type Entry, type Listing } from "./api";
 import { Dialog } from "./Dialog";
@@ -146,7 +146,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
 
   return (
     <div
-      className="relative flex min-h-full flex-col"
+      className="relative flex min-h-full flex-col in-[.is-pc]:h-full in-[.is-pc]:min-h-0"
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
@@ -185,8 +185,8 @@ export function Explorer({ root, path }: { root: string; path: string }) {
         </div>
       )}
 
-      {/* header: no background, it scrolls away with the page */}
-      <div>
+      {/* header: on the PC it stays, only the files scroll under it */}
+      <div className="shrink-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
           <Crumbs
             items={[
@@ -196,7 +196,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
             ]}
           />
           <div className="flex flex-1 items-center justify-end gap-1 md:flex-none">
-            <Button variant="primary" icon={<CloudUpload className="size-4" />} onClick={() => fileInput.current?.click()}>
+            <Button variant="primary" icon={<CloudDownload className="size-4" />} onClick={() => fileInput.current?.click()}>
               <span className="hidden sm:inline">Envoyer ici</span>
             </Button>
             <IconButton label="Nouveau dossier" onClick={() => setNewFolder(true)}>
@@ -267,7 +267,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
       />
 
       {/* content */}
-      <div className="flex-1 px-4 py-4 sm:px-6">
+      <div className="page-scroll flex-1 px-4 py-4 sm:px-6">
         {error ? (
           <Empty icon={<FolderOpen className="size-6" />} title="Impossible d'ouvrir ce dossier">
             <p>{error}</p>

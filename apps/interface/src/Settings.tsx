@@ -1,16 +1,30 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, ClipboardCopy, Pencil, CornerLeftUp, Folder, HardDrive, MonitorSmartphone, Plus, Power, Trash2, Users } from "lucide-react";
+import { ChevronRight, ClipboardCopy, Pencil, CornerLeftUp, Folder, HardDrive, MonitorSmartphone, Plus, Power, Trash2 } from "lucide-react";
 import { api, type BrowseResult, type ScreenInfo, type Settings as S } from "./api";
 import { Dialog } from "./Dialog";
 import { can, pcOs } from "./os";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Devices } from "./Devices";
 import { IphoneNotifySettings, WinNotifySettings } from "./Notifications";
 import { RemoteAccessSettings } from "./RemoteAccess";
 import { ComponentsSettings } from "./Setup";
-import { Button, IconButton, Spinner } from "./ui";
+import { Button, IconButton, SlideRow, Spinner } from "./ui";
 import { UpdateSettings } from "./Update";
 
-export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
+const TABS = [
+  { id: "general", label: "Général" },
+  { id: "appareils", label: "Appareils" },
+  { id: "partage", label: "Partage" },
+  { id: "pilotage", label: "Pilotage" },
+  { id: "acces", label: "Accès hors domicile" },
+  { id: "notifications", label: "Notifications" },
+  { id: "composants", label: "Composants" },
+];
+
+export function Settings({ tab, onRootsChanged }: { tab?: string; onRootsChanged: () => void }) {
+  const tabs = TABS.filter((x) => x.id !== "composants" || pcOs() === "windows");
+  const current = tabs.some((x) => x.id === tab) ? tab! : "general";
   const [s, setS] = useState<S | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Counts the changes of components: the switches that depend on them are read again.
@@ -26,18 +40,63 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
   if (!s) return <div className="flex justify-center p-16"><Spinner className="size-6 text-faint" /></div>;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
-      <h1 className="display hidden text-4xl md:block">Réglages</h1>
-
-      <a href="#/devices" className="mt-2 flex items-center gap-4 rounded-2xl bg-panel px-4 py-4 shadow-[0_18px_34px_-22px_rgb(11_16_32/0.45)] transition-transform hover:-translate-y-0.5 md:mt-8">
-        <Users className="size-6 text-brand" strokeWidth={1.9} />
-        <span className="flex-1">
-          <span className="block text-[15px] font-semibold">Appareils</span>
-          <span className="block text-sm text-muted-foreground">Ceux qui sont reliés à ce PC, les renommer ou les retirer</span>
-        </span>
-        <ChevronRight className="size-5 text-faint" />
-      </a>
-
+    <Tabs value={current} onValueChange={(v) => (location.hash = `#/settings/${v}`)} className="h-full min-h-0 gap-0">
+      <div className="mx-auto w-full max-w-4xl shrink-0 px-4 pt-2 pb-3 sm:px-8 md:pt-4">
+        <h1 className="display hidden text-4xl md:block">Réglages</h1>
+        <SlideRow>
+          <TabsList aria-label="Réglages" className="gap-2 bg-transparent p-0.5 group-data-[orientation=horizontal]/tabs:h-auto md:mt-4">
+            {tabs.map((x) => (
+              <TabsTrigger key={x.id} value={x.id} className="h-10 flex-none rounded-full bg-card px-4 text-foreground shadow-[0_1px_3px_rgb(11_16_32/0.1)] hover:bg-hover data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary">
+                {x.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </SlideRow>
+      </div>
+      <div key={current} className="page-scroll flex-1 [scrollbar-gutter:stable_both-edges]">
+        <div className="mx-auto w-full max-w-4xl px-4 pt-2 sm:px-8 animate-rise [&>div>section:first-child]:mt-2">
+          <TabsContent value="general">
+      <section className="mt-10">
+        <h2 className="font-semibold">Démarrage</h2>
+        <label className="mt-4 flex cursor-pointer items-center gap-4 rounded-2xl border border-line bg-panel px-4 py-3.5">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-aqua/15 text-teal-600 dark:text-aqua">
+            <Power className="size-4.5" />
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-medium">{pcOs() === "windows" ? "Lancer Dualo avec Windows" : "Lancer Dualo à l'ouverture de la session"}</p>
+            <p className="text-xs text-muted-foreground">Ton téléphone trouve toujours ton PC, sans rien lancer à la main.</p>
+          </div>
+          <Switch checked={s.autostart} onCheckedChange={async (v) => {
+              const r = await api.setAutostart(v);
+              setS({ ...s, autostart: r.autostart });
+            }} />
+        </label>
+      </section>
+      <section className="mt-10">
+        <h2 className="font-semibold">Ce PC</h2>
+        <div className="mt-4 divide-y divide-line rounded-2xl border border-line bg-panel text-sm">
+          <NameRow
+            label="Nom du PC"
+            hint="Le nom que voient tes appareils."
+            value={s.deviceName}
+            onSave={async (v) => {
+              const r = await api.setPcName(v);
+              setS({ ...s, deviceName: r.deviceName });
+            }}
+          />
+          <div className="flex items-center gap-4 px-4 py-3">
+            <p className="w-32 shrink-0 text-muted-foreground">Adresse</p>
+            <p className="font-mono text-xs leading-5">{s.addresses.map((a) => `${a}:${s.port}`).join("  ·  ") || "Pas de réseau"}</p>
+          </div>
+        </div>
+        <ScreenNames />
+      </section>
+            <UpdateSettings />
+          </TabsContent>
+          <TabsContent value="appareils" className="pt-2">
+            <Devices />
+          </TabsContent>
+          <TabsContent value="partage">
       <section className="mt-8">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -64,24 +123,24 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
           ))}
         </ul>
       </section>
-
       <section className="mt-10">
-        <h2 className="font-semibold">Démarrage</h2>
+        <h2 className="font-semibold">Presse-papiers</h2>
         <label className="mt-4 flex cursor-pointer items-center gap-4 rounded-2xl border border-line bg-panel px-4 py-3.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-aqua/15 text-teal-600 dark:text-aqua">
-            <Power className="size-4.5" />
+          <div className="flex size-9 items-center justify-center rounded-xl bg-brand/10 text-brand">
+            <ClipboardCopy className="size-4.5" />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-medium">{pcOs() === "windows" ? "Lancer Dualo avec Windows" : "Lancer Dualo à l'ouverture de la session"}</p>
-            <p className="text-xs text-muted-foreground">Ton téléphone trouve toujours ton PC, sans rien lancer à la main.</p>
+            <p className="text-sm font-medium">Presse-papiers partagé</p>
+            <p className="text-xs text-muted-foreground">Le texte copié sur le PC arrive dans le presse-papiers du téléphone (app Dualo ouverte), et le téléphone peut envoyer le sien.</p>
           </div>
-          <Switch checked={s.autostart} onCheckedChange={async (v) => {
-              const r = await api.setAutostart(v);
-              setS({ ...s, autostart: r.autostart });
+          <Switch checked={s.clipboard} onCheckedChange={async (v) => {
+              const r = await api.setClipboardSync(v);
+              setS({ ...s, clipboard: r.enabled });
             }} />
         </label>
       </section>
-
+          </TabsContent>
+          <TabsContent value="pilotage">
       <section className="mt-10">
         <h2 className="font-semibold">Pilotage</h2>
         <label className="mt-4 flex cursor-pointer items-center gap-4 rounded-2xl border border-line bg-panel px-4 py-3.5">
@@ -97,52 +156,23 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
               setS({ ...s, remoteControl: r.enabled });
             }} />
         </label>
-        <label className="mt-3 flex cursor-pointer items-center gap-4 rounded-2xl border border-line bg-panel px-4 py-3.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-brand/10 text-brand">
-            <ClipboardCopy className="size-4.5" />
-          </div>
-          <div className="flex-1">
-            <p className="text-sm font-medium">Presse-papiers partagé</p>
-            <p className="text-xs text-muted-foreground">Le texte copié sur le PC arrive dans le presse-papiers du téléphone (app Dualo ouverte), et le téléphone peut envoyer le sien.</p>
-          </div>
-          <Switch checked={s.clipboard} onCheckedChange={async (v) => {
-              const r = await api.setClipboardSync(v);
-              setS({ ...s, clipboard: r.enabled });
-            }} />
-        </label>
       </section>
-
-      {pcOs() === "windows" && <ComponentsSettings onChange={() => setParts((n) => n + 1)} />}
-
-      {can().dynamicLock && <DynamicLockSetting />}
-
-      <RemoteAccessSettings key={parts} />
-
-      <IphoneNotifySettings />
-
-      {can().osNotifications && <WinNotifySettings />}
-
-      <UpdateSettings />
-
-      <section className="mt-10">
-        <h2 className="font-semibold">Ce PC</h2>
-        <div className="mt-4 divide-y divide-line rounded-2xl border border-line bg-panel text-sm">
-          <NameRow
-            label="Nom du PC"
-            hint="Le nom que voient tes appareils."
-            value={s.deviceName}
-            onSave={async (v) => {
-              const r = await api.setPcName(v);
-              setS({ ...s, deviceName: r.deviceName });
-            }}
-          />
-          <div className="flex items-center gap-4 px-4 py-3">
-            <p className="w-32 shrink-0 text-muted-foreground">Adresse</p>
-            <p className="font-mono text-xs leading-5">{s.addresses.map((a) => `${a}:${s.port}`).join("  ·  ") || "Pas de réseau"}</p>
-          </div>
+            {can().dynamicLock && <DynamicLockSetting />}
+          </TabsContent>
+          <TabsContent value="acces">
+            <RemoteAccessSettings key={parts} />
+          </TabsContent>
+          <TabsContent value="notifications">
+            <IphoneNotifySettings />
+            {can().osNotifications && <WinNotifySettings />}
+          </TabsContent>
+          {pcOs() === "windows" && (
+            <TabsContent value="composants">
+              <ComponentsSettings onChange={() => setParts((n) => n + 1)} />
+            </TabsContent>
+          )}
         </div>
-        <ScreenNames />
-      </section>
+      </div>
 
       <FolderPicker
         open={picking}
@@ -179,7 +209,7 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
           « {removing?.name} » disparaît de Dualo. Le dossier et ses fichiers restent sur ton PC.
         </p>
       </Dialog>
-    </div>
+    </Tabs>
   );
 }
 

@@ -1,6 +1,6 @@
 import { compareBy, KIND_FILTERS, matchesKind, Segmented, SortMenu, type KindFilter, type Sort } from "./controls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, CloudUpload, Download, FolderOpen, FolderPlus, Images, Play, RefreshCw, Smartphone, Trash2, X } from "lucide-react";
+import { ChevronRight, CloudDownload, CloudUpload, Download, FolderOpen, FolderPlus, Images, Play, RefreshCw, Smartphone, Trash2, X } from "lucide-react";
 import { api, formatDate, formatDuration, formatSize, phoneUrl, type Entry, type GalleryType, type PhoneAsset, type PhoneStatus } from "./api";
 import { href } from "./router";
 import { Button, Crumbs, Empty, IconButton, KindIcon, SlideRow, Spinner } from "./ui";
@@ -8,6 +8,7 @@ import { UPLOADED_EVENT, useUploads } from "./Uploads";
 import { phoneSource, Viewer } from "./Viewer";
 import { ConfirmDialog, downloadAll, ItemMenu, menuIcons, RenameDialog, SelectBox } from "./Actions";
 import { Dialog } from "./Dialog";
+import { toast } from "sonner";
 
 /** Polls whether the iPhone app is open and connected. */
 export function usePhoneStatus(enabled: boolean): PhoneStatus {
@@ -29,7 +30,14 @@ export function usePhoneStatus(enabled: boolean): PhoneStatus {
 /** iOS and Android do not say, or allow, the same things. */
 const isApple = (s: PhoneStatus) => /iphone|ipad/i.test(`${s.model ?? ""} ${s.name ?? ""}`);
 
-function Disconnected() {
+function Disconnected({ browser }: { browser?: boolean }) {
+  if (browser) {
+    return (
+      <Empty icon={<Smartphone className="size-6" />} title="Connecté par son navigateur">
+        <p>Un navigateur ne donne pas accès aux photos ni aux documents du téléphone. Ouvre l'app Dualo dessus, ou choisis un autre appareil en haut de la fenêtre.</p>
+      </Empty>
+    );
+  }
   return (
     <Empty icon={<Smartphone className="size-6" />} title="Téléphone non connecté">
       <p>Ouvre l'app Dualo sur ton téléphone, sur le même Wi-Fi que ce PC ou par Internet (Réglages › Accès hors domicile). Le PC voit ta galerie tant que l'app reste ouverte à l'écran.</p>
@@ -40,7 +48,7 @@ function Disconnected() {
 
 function Header({ title, children }: { title: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div>
+    <div className="shrink-0">
       <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
         {typeof title === "string" ? <p className="display hidden flex-1 truncate py-1 text-3xl md:block">{title}</p> : title}
         <div className="flex flex-1 items-center justify-end gap-1 md:flex-none">{children}</div>
@@ -72,9 +80,53 @@ function SendToPhone() {
   );
 }
 
+/** Phone → PC, one file at a time so that the notice says how far it is. */
+async function saveToPc(srcs: string[]): Promise<void> {
+  const many = srcs.length > 1;
+  const id = toast.loading(many ? `Envoi sur le PC, 1 sur ${srcs.length}…` : "Envoi sur le PC…");
+  let done = 0;
+  let link: string | null = null;
+  try {
+    for (const src of srcs) {
+      if (many) toast.loading(`Envoi sur le PC, ${done + 1} sur ${srcs.length}…`, { id });
+      link = (await api.saveFromPhone([src])).link;
+      done++;
+    }
+    const to = link;
+    toast.success(`${many ? `${done} fichiers sont` : "Le fichier est"} dans Téléchargements`, { id, ...(to ? { action: { label: "Voir", onClick: () => (location.hash = to) } } : {}) });
+  } catch (e) {
+    toast.error(`${done ? `${done} sur ${srcs.length} envoyés. ` : ""}${(e as Error).message}`, { id });
+  }
+}
+
+/** Floats over the page, so that nothing moves when it appears. */
+function SelectionBar({ count, onClear, children }: { count: number; onClear: () => void; children: React.ReactNode }) {
+  return (
+    <div className="sticky top-2 z-30 h-0 shrink-0">
+      <div className="mx-3 flex h-14 items-center gap-2 rounded-2xl bg-raised px-3 shadow-lg ring-1 ring-line sm:mx-5 animate-rise">
+        <IconButton label="Annuler la sélection" onClick={onClear}>
+          <X className="size-4.5" />
+        </IconButton>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {count} sélectionné{count > 1 ? "s" : ""}
+        </p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function SaveButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="primary" icon={<CloudDownload className="size-4" />} aria-label="Envoyer sur le PC" onClick={onClick}>
+      <span className="hidden sm:inline">Envoyer sur le PC</span>
+    </Button>
+  );
+}
+
 const monthLabel = (ms: number) => new Date(ms).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 
-export function PhoneGallery({ status }: { status: PhoneStatus }) {
+export function PhoneGallery({ status, local }: { status: PhoneStatus; local: boolean }) {
   const [assets, setAssets] = useState<PhoneAsset[]>([]);
   const [cursor, setCursor] = useState<string | undefined>();
   const [more, setMore] = useState(true);
@@ -150,6 +202,8 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
     const el = sentinel.current;
     if (!el) return;
     const io = new IntersectionObserver((e) => e[0].isIntersecting && more && !busy.current && assets.length && loadPage(false), {
+      // On the PC the pictures scroll in their own area: the margin counts from it.
+      root: el.closest(".is-pc .page-scroll"),
       rootMargin: "800px",
     });
     io.observe(el);
@@ -180,27 +234,23 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
     return out;
   }, [assets]);
 
-  if (!status.connected) return <Disconnected />;
+  if (!status.connected) return <Disconnected browser={status.browser} />;
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col in-[.is-pc]:h-full in-[.is-pc]:min-h-0">
       {selected.size > 0 && (
-        <div className="sticky top-2 z-30 h-0">
-        <div className="mx-3 flex h-14 items-center gap-2 rounded-2xl bg-raised px-3 shadow-lg ring-1 ring-line sm:mx-5 animate-rise">
-          <IconButton label="Annuler la sélection" onClick={() => setSelected(new Set())}>
-            <X className="size-4.5" />
-          </IconButton>
-          <p className="flex-1 text-sm font-semibold">
-            {selected.size} sélectionné{selected.size > 1 ? "s" : ""}
-          </p>
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
+          {local ? (
+            <SaveButton onClick={() => { void saveToPc([...selected]); setSelected(new Set()); }} />
+          ) : (
           <IconButton label="Télécharger les originaux" onClick={() => downloadAll([...selected].map((src) => phoneUrl.raw(src, true)))}>
             <Download className="size-4.5" />
           </IconButton>
+          )}
           <IconButton label="Supprimer du téléphone" className="hover:text-red-500" onClick={() => setDeleting(true)}>
             <Trash2 className="size-4.5" />
           </IconButton>
-        </div>
-        </div>
+        </SelectionBar>
       )}
       <Header title={"Photos"}>
         <Segmented
@@ -222,7 +272,7 @@ export function PhoneGallery({ status }: { status: PhoneStatus }) {
         </IconButton>
       </Header>
 
-      <div className="flex-1 px-4 py-4 sm:px-6">
+      <div className="page-scroll flex-1 px-4 py-4 sm:px-6">
         {total !== null && <p className="mb-4 text-sm text-muted-foreground">{total.toLocaleString("fr-FR")} élément{total > 1 ? "s" : ""}</p>}
         {error ? (
           <Empty icon={<Images className="size-6" />} title="Galerie indisponible">
@@ -328,7 +378,8 @@ function AssetTile({
   );
 }
 
-export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string }) {
+export function PhoneFiles({ status, path, local }: { status: PhoneStatus; path: string; local: boolean }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [all, setEntries] = useState<Entry[] | null>(null);
   const [sort, setSort] = useState<Sort>({ key: "name", dir: "asc" });
   const [kind, setKind] = useState<KindFilter>("all");
@@ -359,6 +410,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
 
   useEffect(() => {
     setEntries(null);
+    setSelected(new Set());
     if (status.connected) load();
   }, [load, status.connected, status.connectedAt]);
 
@@ -369,11 +421,22 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
   }, [load]);
 
   const files = useMemo(() => (entries ?? []).filter((e) => e.kind !== "folder"), [entries]);
-  if (!status.connected) return <Disconnected />;
+  if (!status.connected) return <Disconnected browser={status.browser} />;
   const crumbs = path ? path.split("/") : [];
+  const toggle = (p: string) =>
+    setSelected((cur) => {
+      const n = new Set(cur);
+      if (!n.delete(p)) n.add(p);
+      return n;
+    });
 
   return (
-    <div className="flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col in-[.is-pc]:h-full in-[.is-pc]:min-h-0">
+      {local && selected.size > 0 && (
+        <SelectionBar count={selected.size} onClear={() => setSelected(new Set())}>
+          <SaveButton onClick={() => { void saveToPc([...selected]); setSelected(new Set()); }} />
+        </SelectionBar>
+      )}
       <Header
         title={
           <Crumbs
@@ -393,7 +456,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
           <RefreshCw className="size-4.5" />
         </IconButton>
       </Header>
-      <div className="flex-1 px-4 py-4 sm:px-6">
+      <div className="page-scroll flex-1 px-4 py-4 sm:px-6">
         {!path && (
           <p className="mb-4 rounded-xl bg-sunken px-3.5 py-2.5 text-xs text-muted-foreground">
             Les documents de Dualo sur le téléphone : ce que ce PC lui a envoyé, et ce que tu as ajouté toi-même
@@ -430,6 +493,11 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
           <ul className="divide-y divide-line rounded-2xl border border-line bg-panel">
             {entries.map((e) => (
               <li key={e.path} className="group relative flex items-center gap-2 pr-3 transition-colors first:rounded-t-[15px] last:rounded-b-[15px] hover:bg-brand/[0.07]">
+                {local && e.kind !== "folder" && (
+                  <div className="z-10 pl-4">
+                    <SelectBox checked={selected.has(e.path)} onToggle={() => toggle(e.path)} visible />
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                 {e.kind === "folder" ? (
                   <a href={href({ name: "phonefiles", path: e.path })} className="flex items-center gap-3 px-4 py-3 after:absolute after:inset-0">
@@ -438,7 +506,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
                     <ChevronRight className="size-4 text-faint" />
                   </a>
                 ) : (
-                  <button onClick={() => setViewing(files.indexOf(e))} className="flex w-full items-center gap-3 px-4 py-3 text-left after:absolute after:inset-0">
+                  <button onClick={() => (selected.size ? toggle(e.path) : setViewing(files.indexOf(e)))} className="flex w-full items-center gap-3 px-4 py-3 text-left after:absolute after:inset-0">
                     <KindIcon kind={e.kind} className="size-6" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{e.name}</span>
@@ -451,7 +519,9 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
                   className="z-10 has-[[role=menu]]:z-30 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
                   items={[
                     { label: "Renommer", icon: menuIcons.rename, onSelect: () => setRenaming(e) },
-                    ...(e.kind === "folder" ? [] : [{ label: "Télécharger", icon: menuIcons.download, onSelect: () => downloadAll([phoneUrl.raw(e.path, true)]) }]),
+                    ...(e.kind === "folder" ? [] : local
+                      ? [{ label: "Envoyer sur le PC", icon: <CloudDownload className="size-4" />, onSelect: () => void saveToPc([e.path]) }]
+                      : [{ label: "Télécharger", icon: menuIcons.download, onSelect: () => downloadAll([phoneUrl.raw(e.path, true)]) }]),
                     { label: "Supprimer", icon: menuIcons.remove, danger: true, onSelect: () => setDeleting(e) },
                   ]}
                 />

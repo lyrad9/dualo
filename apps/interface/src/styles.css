@@ -232,6 +232,13 @@ button {
   text-wrap: balance;
 }
 
+/* Home title: its first letter sits under the logo, its capitals level with the headings of the right column. */
+.home-title {
+  font-size: clamp(38px, 4.3vw, 60px);
+  margin-top: calc(7px - 0.214em);
+  margin-left: -0.045em;
+}
+
 /* Room kept free at the bottom of the pages for the dock (the phone app sets --safe-t and --safe-b itself). */
 :root {
   --safe-t: env(safe-area-inset-top, 0px);
@@ -248,6 +255,14 @@ button {
   .no-dock {
     --dock: 14px;
   }
+}
+/* PC: the head of a page stays in place, and only this part scrolls. */
+.is-pc .page-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-bottom: var(--dock);
 }
 .pb-dock {
   padding-bottom: var(--dock);
@@ -471,12 +486,12 @@ button {
   animation: deal 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .fan img:nth-child(1) {
-  --x: 2%;
+  --x: 8%;
   --y: 14px;
   --r: -9deg;
 }
 .fan img:nth-child(2) {
-  --x: 44%;
+  --x: 48%;
   --y: 2px;
   --r: -1deg;
   animation-delay: 0.06s;

@@ -11,11 +11,12 @@ import { Button, IconButton, KindIcon, Mark, Spinner } from "./ui";
 import { UPLOADED_EVENT, useUploads } from "./Uploads";
 
 /** Asks again every few seconds while the page is on screen. */
-function usePoll<T>(get: () => Promise<T>, every: number, key: string): T | null {
+export function usePoll<T>(get: () => Promise<T>, every: number, key: string, on = true): T | null {
   const [value, setValue] = useState<T | null>(null);
   const fn = useRef(get);
   fn.current = get;
   useEffect(() => {
+    if (!on) return;
     let alive = true;
     const tick = () => document.visibilityState === "visible" && fn.current().then((v) => alive && setValue(v)).catch(() => {});
     tick();
@@ -26,7 +27,7 @@ function usePoll<T>(get: () => Promise<T>, every: number, key: string): T | null
       clearInterval(t);
       window.removeEventListener(UPLOADED_EVENT, tick);
     };
-  }, [every, key]);
+  }, [every, key, on]);
   return value;
 }
 
@@ -40,7 +41,7 @@ export function FaceToFace({ phone }: { phone: PhoneStatus }) {
   const devices = usePoll(api.devices, 6000, "devices");
   // Phone not here right now: the last one seen keeps its place.
   const last = [...(devices ?? [])].filter((d) => d.kind === "iphone" || d.kind === "android" || d.kind === "ipad").sort((a, b) => b.lastSeen - a.lastSeen)[0];
-  const alone = !phone.connected && devices !== null && !last;
+  const alone = !phone.connected && !phone.browser && devices !== null && !last;
 
   const give = (files: File[]) => {
     if (!files.length || !phone.connected) return;
@@ -84,7 +85,7 @@ export function FaceToFace({ phone }: { phone: PhoneStatus }) {
         }}
       />
 
-      <div className="mx-auto grid min-h-0 w-full max-w-[1500px] flex-1 gap-x-10 gap-y-10 md:max-lg:grid-cols-2 md:max-lg:grid-rows-[auto_1fr] px-6 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)] xl:px-16">
+      <div className="grid min-h-0 w-full flex-1 gap-x-10 gap-y-10 md:max-lg:grid-cols-2 md:max-lg:grid-rows-[auto_1fr] px-4 sm:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)_minmax(0,1fr)]">
         <section className="flex min-h-0 flex-col gap-8 pt-4 lg:justify-between lg:pt-[7vh] lg:pb-4">
           <Who phone={phone} last={last} alone={alone} loading={devices === null && !phone.connected} onSend={() => input.current?.click()} />
           {phone.connected && <Recent key={phone.deviceId} phone={phone} />}
@@ -94,7 +95,8 @@ export function FaceToFace({ phone }: { phone: PhoneStatus }) {
           <Phone phone={phone} over={over || landed} dropping={over} alone={alone} onSend={() => input.current?.click()} />
         </section>
 
-        <section className="min-h-0 overflow-y-auto pt-4 scrollbar-thin lg:pt-[7vh]">
+        {/* Mêmes marges que la barre du haut : ce qui dépasse des cartes (ombres) tient dans la marge, et la barre de défilement est cachée. */}
+        <section className="-mx-4 min-h-0 overflow-y-auto px-4 pt-4 [scrollbar-width:none] sm:-mx-7 sm:px-7 lg:pt-[7vh]">
           <Between alone={alone} />
         </section>
       </div>
@@ -107,7 +109,7 @@ function Who({ phone, last, alone, loading, onSend }: { phone: PhoneStatus; last
   if (alone) {
     return (
       <div>
-        <h1 className="display text-[clamp(38px,4.3vw,60px)]">Relie ton téléphone</h1>
+        <h1 className="display home-title">Relie ton téléphone</h1>
         <p className="mt-5 max-w-[34ch] text-[17px] leading-relaxed text-muted-foreground">
           Ouvre l'appareil photo du téléphone et vise le code. Une seule fois suffit : après, ils se retrouvent tout seuls sur le même Wi-Fi.
         </p>
@@ -117,10 +119,10 @@ function Who({ phone, last, alone, loading, onSend }: { phone: PhoneStatus; last
       </div>
     );
   }
-  const name = phone.connected ? phone.name ?? "Ton téléphone" : last?.name ?? "Ton téléphone";
+  const name = phone.connected || phone.browser ? phone.name ?? "Ton téléphone" : last?.name ?? "Ton téléphone";
   return (
     <div>
-      <h1 className="display line-clamp-3 text-[clamp(38px,4.3vw,60px)] break-words">{name}</h1>
+      <h1 className="display home-title line-clamp-3 break-words">{name}</h1>
       <div className="mt-5 flex items-center gap-2 text-[15px] font-semibold">
         {phone.connected ? (
           phone.battery ? (
@@ -131,12 +133,18 @@ function Who({ phone, last, alone, loading, onSend }: { phone: PhoneStatus; last
           ) : (
             "Connecté"
           )
+        ) : phone.browser ? (
+          "Connecté par son navigateur"
         ) : (
           <span className="text-muted-foreground">{last?.lastSeen ? `Vu ${ago(last.lastSeen)}` : "Pas connecté"}</span>
         )}
       </div>
       <p className="mt-4 max-w-[34ch] text-[17px] leading-relaxed text-muted-foreground">
-        {phone.connected ? "Dépose un fichier sur le téléphone, il arrive dedans." : "Ouvre Dualo sur le téléphone, sur le même Wi-Fi que ce PC."}
+        {phone.connected
+          ? "Dépose un fichier sur le téléphone, il arrive dedans."
+          : phone.browser
+            ? "Il pilote ce PC, ouvre tes dossiers et t'envoie des fichiers. Ses photos et ses documents s'affichent ici quand l'app Dualo est ouverte dessus."
+            : "Ouvre Dualo sur le téléphone, sur le même Wi-Fi que ce PC."}
       </p>
       {phone.connected ? (
         <div className="mt-6 flex flex-wrap gap-2.5">
@@ -150,6 +158,10 @@ function Who({ phone, last, alone, loading, onSend }: { phone: PhoneStatus; last
             </a>
           )}
         </div>
+      ) : phone.browser ? (
+        <a href="#/history" className="mt-6 inline-block">
+          <Button className="h-11 px-5 text-[15px]">Voir ce qui est passé entre les deux</Button>
+        </a>
       ) : (
         <a href="#/pair" className="mt-6 inline-block">
           <Button className="h-11 px-5 text-[15px]">Connecter un autre téléphone</Button>
@@ -205,6 +217,11 @@ function Phone({ phone, over, dropping, alone, onSend }: { phone: PhoneStatus; o
     idle = (
       <Standby>
         <Mark className="size-[22cqw]" />
+        {phone.browser && airplay && iphone && supported && status?.installed !== false && (
+          <span className="mt-[7cqw] block text-[4.7cqw] leading-[1.45] text-white/90">
+            Pour voir son écran : Centre de contrôle, Recopie de l'écran, puis Dualo.
+          </span>
+        )}
       </Standby>
     );
   } else {

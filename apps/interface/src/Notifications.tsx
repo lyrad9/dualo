@@ -73,7 +73,8 @@ export function NotificationsPage({ feed }: { feed: ReturnType<typeof useNotific
   }, [unread, refresh]);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
+    <div className="in-[.is-pc]:flex in-[.is-pc]:h-full in-[.is-pc]:flex-col">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-2 pb-3 sm:px-8 md:pt-4">
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="display hidden text-4xl md:block">Notifications</h1>
@@ -91,16 +92,19 @@ export function NotificationsPage({ feed }: { feed: ReturnType<typeof useNotific
         )}
       </div>
 
+      </div>
+      <div className="page-scroll flex-1 [scrollbar-gutter:stable_both-edges]">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 animate-rise">
       {!loaded ? (
         <div className="flex justify-center p-16"><Spinner className="size-6 text-faint" /></div>
       ) : notes.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-dashed">
+        <div className="mt-2 rounded-2xl border border-dashed">
           <Empty icon={<BellOff className="size-6" />} title="Rien pour l'instant">
             Les fichiers reçus, les nouveaux appareils et le pilotage s'afficheront ici.
           </Empty>
         </div>
       ) : (
-        <ul className="mt-8 divide-y overflow-hidden rounded-2xl border bg-card">
+        <ul className="mt-2 divide-y overflow-hidden rounded-2xl border bg-card">
           {notes.map((n) => {
             const I = ICON[n.kind] ?? Info;
             const body = (
@@ -130,6 +134,8 @@ export function NotificationsPage({ feed }: { feed: ReturnType<typeof useNotific
           })}
         </ul>
       )}
+      </div>
+      </div>
     </div>
   );
 }

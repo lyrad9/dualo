@@ -72,7 +72,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
       faq: [
         { q: "Faut-il installer une app sur l'iPhone ?", a: "Non. La recopie passe par AirPlay, déjà présent sur l'iPhone." },
         { q: "Puis-je filmer l'écran du téléphone ?", a: "Oui. Les images et les vidéos sont enregistrées sur le PC." },
-        { q: "Ça marche sur Mac ?", a: "Pas encore. La recopie est réservée à Windows pour l'instant." },
+        { q: "Ça marche sur Mac ?", a: "Oui, dans la version bêta pour Mac. Elle existe aussi pour Linux." },
       ],
       next: ["screen", "webcam"],
     },
@@ -83,7 +83,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
       lead: "Ton téléphone devient la webcam « Dualo » de ton PC. Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
       steps: ["Installe Dualo sur ton PC et active la webcam.", "Ouvre Webcam sur le téléphone, puis autorise la caméra.", "Choisis « Dualo » dans la liste des caméras de ta visio."],
       faq: [
-        { q: "Quelle version de Windows faut-il ?", a: "Windows 11." },
+        { q: "Quelle version de Windows faut-il ?", a: "Windows 11. Elle marche aussi sur Linux, en bêta." },
         { q: "Puis-je changer de caméra pendant l'appel ?", a: "Oui, entre l'avant et l'arrière, depuis le téléphone." },
         { q: "Et le micro ?", a: "Dualo n'envoie que l'image. Garde le micro de ton PC ou de ton casque." },
       ],
@@ -165,7 +165,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
       faq: [
         { q: "Do I need an app on the iPhone?", a: "No. Mirroring uses AirPlay, already on the iPhone." },
         { q: "Can I record the phone's screen?", a: "Yes. Pictures and videos are saved on the PC." },
-        { q: "Does it work on Mac?", a: "Not yet. Mirroring is Windows only for now." },
+        { q: "Does it work on Mac?", a: "Yes, in the Mac beta. There is one for Linux too." },
       ],
       next: ["screen", "webcam"],
     },
@@ -176,7 +176,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
       lead: "Your phone becomes your PC's \"Dualo\" webcam. It shows up in Meet, Teams and Zoom like any other camera.",
       steps: ["Install Dualo on your PC and turn on the webcam.", "Open Webcam on the phone, then allow the camera.", "Pick \"Dualo\" in your call's list of cameras."],
       faq: [
-        { q: "Which version of Windows do I need?", a: "Windows 11." },
+        { q: "Which version of Windows do I need?", a: "Windows 11. It also works on Linux, in beta." },
         { q: "Can I switch cameras during the call?", a: "Yes, between front and back, from the phone." },
         { q: "What about the microphone?", a: "Dualo only sends the picture. Keep using your PC's or headset's microphone." },
       ],

@@ -20,7 +20,7 @@ export type Dict = {
   dl: {
     meta: { title: string; description: string };
     eyebrow: string; title: string; lead: string; soon: string; back: string;
-    platforms: { id: "windows" | "macos" | "linux" | "android"; name: string; detail: string; cta: string }[];
+    platforms: { id: "windows" | "macos" | "linux" | "android"; name: string; detail: string; cta: string; beta?: string }[];
     webTitle: string; webLead: string; webCta: string;
     compareTitle: string; colWeb: string; colApp: string; rows: { label: string; web: boolean }[];
   };

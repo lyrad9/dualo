@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
  *   #/share                phone in a browser: what it can give to the PC
  *   #/pc/<rootId>/<path>   explorer
  *   #/pair                 connect an iPhone (PC only)
- *   #/settings             settings (PC only)
+ *   #/settings/<tab>       settings (PC only); #/devices opens its "Appareils" tab
  *   #/unpaired             phone not paired
  */
 export type Route =
@@ -21,8 +21,7 @@ export type Route =
   | { name: "screen" }
   | { name: "iphone" }
   | { name: "pair" }
-  | { name: "settings" }
-  | { name: "devices" }
+  | { name: "settings"; tab?: string }
   | { name: "notifications" }
   | { name: "clipboard" }
   | { name: "player" }
@@ -57,9 +56,9 @@ export function parse(hash: string): Route {
     case "pair":
       return { name: "pair" };
     case "settings":
-      return { name: "settings" };
+      return { name: "settings", ...(parts[1] ? { tab: parts[1] } : {}) };
     case "devices":
-      return { name: "devices" };
+      return { name: "settings", tab: "appareils" };
     case "camera":
       return { name: "camera" };
     case "webcam":
@@ -91,6 +90,8 @@ export function href(r: Route): string {
       return "#/";
     case "join":
       return `#/join/${r.code}`;
+    case "settings":
+      return r.tab ? `#/settings/${r.tab}` : "#/settings";
     case "phonefiles":
       return `#/phone/files${r.path ? "/" + r.path.split("/").map(encodeURIComponent).join("/") : ""}`;
     default:

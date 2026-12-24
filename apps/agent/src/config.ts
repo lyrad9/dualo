@@ -20,6 +20,8 @@ export type Device = {
   client?: string;
   /** "iOS 18.1", "Windows"… */
   os?: string;
+  /** Paired from a browser, not from the app. */
+  browser?: boolean;
 };
 export type Config = {
   port: number;
@@ -50,6 +52,8 @@ export type Config = {
   winNotify?: { apps: Record<string, boolean> };
   /** iPhone notifications over Bluetooth (ANCS): on/off, and the apps seen with their choice. */
   iphoneNotify?: { enabled: boolean; apps: Record<string, { name: string; on: boolean; count: number; last: number }> };
+  /** Folder last chosen for a video of the phone's screen. */
+  videoDir?: string;
   /** "Prépare ton PC" was answered, and what Dualo installed then (components.ts). */
   setup?: { components: string[] };
 };

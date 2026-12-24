@@ -22,7 +22,7 @@ export function Dock({ route, local, phone, unread }: { route: Route; local: boo
         { icon: "actions", label: "Commandes", to: "#/actions", routes: ["actions", "player", "clipboard"] },
         { icon: "notifs", label: "Notifs", to: "#/notifications", routes: ["notifications"], badge: unread },
         { icon: "ring", label: "Sonner", run: ring, off: !phone.connected },
-        { icon: "settings", label: "Réglages", to: "#/settings", routes: ["settings", "devices"] },
+        { icon: "settings", label: "Réglages", to: "#/settings", routes: ["settings"] },
       ]
     : [
         { icon: "pilot", label: "Piloter", to: "#/", routes: ["home", "remote"] },

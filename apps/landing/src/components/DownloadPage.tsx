@@ -56,7 +56,10 @@ export function DownloadPage({ d }: { d: Dict }) {
               return (
                 <div key={p.id} className="flex flex-col rounded-[22px] bg-white/80 p-6 ring-1 ring-black/5 backdrop-blur-md shadow-[0_24px_50px_-30px_rgb(11_16_32/0.35)]">
                   <div className="flex h-12 items-center">{LOGO[p.id]}</div>
-                  <h2 className="mt-5 text-[22px] font-semibold tracking-[-0.02em]">{p.name}</h2>
+                  <h2 className="mt-5 flex items-center gap-2 text-[22px] font-semibold tracking-[-0.02em]">
+                    {p.name}
+                    {p.beta && <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[12px] font-semibold tracking-normal text-brand">{p.beta}</span>}
+                  </h2>
                   <p className="mt-1.5 flex-1 text-[14px] leading-relaxed text-muted">{p.detail}</p>
                   {href ? (
                     <a href={href} rel="noopener" className="btn-primary mt-6 inline-flex h-12 items-center justify-center rounded-[14px] px-4 text-[15px] font-semibold">

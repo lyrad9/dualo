@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { isAuthorized } from "./auth.ts";
-import { CACHE_DIR, FOLDERS } from "./config.ts";
+import { CACHE_DIR } from "./config.ts";
 import { bundled, COMPONENTS_DIR, FFMPEG, features, IS_WIN, onPath } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 import { FlvWriter, nalUnits } from "./flv.ts";
@@ -434,7 +434,7 @@ const encoded = (filter: string) => [
   "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
 ];
 
-/** Stop and turn the recording into an MP4 in Videos\Dualo. */
+/** Stop and turn the recording into an MP4, in the cache: the user then says where it goes (savedialog.ts). */
 export async function stopRecording(): Promise<string | null> {
   if (!recording) return null;
   const raw = recordingFile;
@@ -451,10 +451,8 @@ export async function stopRecording(): Promise<string | null> {
     const cut = `tpad=stop_mode=clone:stop=-1,trim=start=${s(recFrom.at - recFrom.first)}:end=${s(stoppedAt - recFrom.first)},setpts=PTS-STARTPTS`;
     how = encoded([timed?.turned ? fitted(timed.turned) : "", "fps=30", cut].filter(Boolean).join(","));
   }
-  const outDir = join(FOLDERS.videos, "Dualo");
-  mkdirSync(outDir, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-  const out = join(outDir, `${recName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").trim() || "Android"} ${stamp}.mp4`);
+  const out = join(dirname(raw), `${recName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "").trim() || "Android"} ${stamp}.mp4`);
   await new Promise<void>((done) => {
     const p = spawn(FFMPEG, ["-hide_banner", "-loglevel", "error", "-y", "-i", raw, ...how, out], { windowsHide: true });
     p.on("exit", () => done());

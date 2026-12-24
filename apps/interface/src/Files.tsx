@@ -23,7 +23,7 @@ export function FilesPage({ local, name, roots, phone, inApp }: { local: boolean
           <Spinner className="size-6 text-faint" />
         ) : roots.length === 0 ? (
           <Empty icon={<FolderIcon className="size-6" />} title="Aucun dossier partagé">
-            {local ? <a className="text-brand" href="#/settings">Choisis les dossiers que ton téléphone peut voir.</a> : "Sur le PC, ouvre Dualo puis Réglages pour choisir les dossiers à partager."}
+            {local ? <a className="text-brand" href="#/settings/partage">Choisis les dossiers que ton téléphone peut voir.</a> : "Sur le PC, ouvre Dualo puis Réglages pour choisir les dossiers à partager."}
           </Empty>
         ) : (
           <div className={GRID}>
@@ -31,7 +31,7 @@ export function FilesPage({ local, name, roots, phone, inApp }: { local: boolean
               <PcFolder key={r.id} root={r} />
             ))}
             {local && (
-              <a href="#/settings" className="mt-[9%] flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-muted-foreground border-2 border-dashed border-fg/25 transition-colors hover:border-brand hover:bg-brand/[0.05] hover:text-brand">
+              <a href="#/settings/partage" className="mt-[9%] flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-muted-foreground border-2 border-dashed border-fg/25 transition-colors hover:border-brand hover:bg-brand/[0.05] hover:text-brand">
                 <Plus className="size-6" /> Partager un dossier
               </a>
             )}

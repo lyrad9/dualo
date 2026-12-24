@@ -89,7 +89,13 @@ export function useAirplay(local: boolean, enabled = true) {
   const record = async () => {
     const r = await fetch("/api/airplay/record", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: !recording }) }).then((x) => x.json());
     setRecording(r.recording);
-    if (!r.recording && r.file) toast.success("Vidéo enregistrée", { description: r.file });
+    if (r.recording) return;
+    if (!r.saving) return void toast.error("La vidéo n'a pas pu être créée");
+    // The "Enregistrer sous" window is open: this answers when it closes.
+    const s: { path?: string; chosen?: boolean; error?: string } = await fetch("/api/airplay/saved").then((x) => x.json()).catch(() => ({}));
+    if (!s.path) toast.error("La vidéo n'a pas pu être enregistrée", { description: s.error });
+    else if (s.error) toast.warning(`${s.error}. La vidéo est dans ton dossier Vidéos.`, { description: s.path });
+    else toast.success(s.chosen ? "Vidéo enregistrée" : "Vidéo gardée dans ton dossier Vidéos", { description: s.path });
   };
 
   return { canvas, status, live, size, recording, fps, supported, screenshot, record };
@@ -207,7 +213,7 @@ function IphoneGuide({ installed, missing }: { installed: boolean; missing: bool
   }
   if (!installed && pcOs() !== "windows") return <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) est absent de cette installation.</p>;
   return !installed ? (
-    <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) n'est pas installé : ajoute-le dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.</p>
+    <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) n'est pas installé : ajoute-le dans <a className="text-brand underline" href="#/settings/composants">Réglages › Composants</a>.</p>
   ) : (
     <>
       <Spinner className="size-7 text-brand" />

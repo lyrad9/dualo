@@ -31,12 +31,17 @@ export type Pairing = {
 };
 export type Battery = { level: number; charging: boolean; lowPower: boolean; at: number };
 export type PhoneInfo = { deviceId: string; name: string; model: string; connectedAt: number; battery?: Battery };
-export type PhoneStatus = { connected: boolean; name?: string; model?: string; connectedAt?: number; deviceId?: string; phones?: PhoneInfo[]; battery?: Battery };
+export type PhoneStatus = { connected: boolean; name?: string; model?: string; connectedAt?: number; deviceId?: string; phones?: PhoneInfo[]; battery?: Battery;
+  /** Picked, and here, but by its browser: no photos nor files of the phone. */
+  browser?: boolean };
 export type DeviceKind = "iphone" | "ipad" | "android" | "computer" | "tv" | "browser";
 export type Device = {
   id: string; name: string; model: string; os?: string; kind: DeviceKind; createdAt: number; lastSeen: number; lastIp: string;
   phoneOnline: boolean; piloting: boolean;
+  /** The app and the browsers of this device. */
+  links: DeviceLink[];
 };
+export type DeviceLink = { id: string; browser: boolean; lastSeen: number; live: boolean };
 export type Note = {
   id: number; at: number; to: "pc" | "phone"; kind: "file" | "pair" | "remote" | "device" | "windows" | "iphone" | "info";
   title: string; body: string; app?: string; device?: string; link?: string;
@@ -107,6 +112,8 @@ export const api = {
   /** Send PC files (explorer) to one phone. */
   sendFilesToPhone: (root: string, paths: string[], device: string) =>
     call<{ saved: string[]; gallery: number }>("POST", `/api/phone/sendfiles?${q({ device })}`, { root, paths }),
+  /** Copy photos or files of the phone into the PC's Downloads. */
+  saveFromPhone: (srcs: string[]) => call<{ saved: string[]; link: string | null }>("POST", `/api/phone/save?${q(dev())}`, { srcs }),
   clipboard: () => call<Clip>("GET", "/api/clipboard"),
   sendClipboard: (text: string) => call<Clip>("POST", "/api/clipboard", { text }),
   sendClipboardFile: async (file: File): Promise<Clip> => {

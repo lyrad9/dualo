@@ -69,6 +69,7 @@ const agent = spawn(join(root, "node", `node${exe}`), [join(root, "agent", "dist
     ...(process.platform === "win32" ? {} : { HOME: home, XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache") }),
   },
 });
+process.on("exit", () => agent.kill()); // never left behind, or the next run would talk to it
 let log = "";
 agent.stdout.on("data", (d) => (log += d));
 agent.stderr.on("data", (d) => (log += d));
@@ -80,7 +81,11 @@ for (let i = 0; i < 60 && !status; i++) {
 check("agent démarré", status?.app === "dualo", status ? `${status.os}, pilotage ${status.features.remote ? "oui" : `non (${status.features.remoteReason})`}` : log.slice(-600));
 if (status && WIN) {
   // "Prépare ton PC": the three parts that need no administrator.
-  const get = (path) => fetch(`http://127.0.0.1:${PORT}${path}`).then((r) => r.json());
+  // A busy PC can close a kept connection just as it is reused: ask again once.
+  const get = async (path) => {
+    const ask = () => fetch(`http://127.0.0.1:${PORT}${path}`).then((r) => r.json());
+    return ask().catch(ask);
+  };
   const post = (path, body) => fetch(`http://127.0.0.1:${PORT}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
   const states = async () => Object.fromEntries((await get("/api/components")).components.map((c) => [c.id, c.state]));
   const finished = async () => {
@@ -100,7 +105,7 @@ if (status && WIN) {
   const problem = await finished();
   const after = await states();
   check("composants installés", !problem && three.every((id) => after[id] === "installed"), problem || `${Math.round((Date.now() - start) / 1000)} s`);
-  await programs(join(home, "local", "Dualo", "components"));
+  await programs(join(root, "components"));
   await post("/api/components/remove", { id: "cloudflared" });
   check("composant retiré", !(await finished()) && (await states()).cloudflared === "absent");
   status = await get("/api/status");

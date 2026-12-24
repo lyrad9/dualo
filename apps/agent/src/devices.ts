@@ -58,40 +58,70 @@ export function listDevices(): Device[] {
   return devices();
 }
 
-/** A browser says which one it is in its name ("iPhone XR (Safari)"): it keeps its own line, next to the app. */
-const isBrowser = (d: { name: string }) => /\((Safari|Chrome|Firefox|Edge)\)$/.test(d.name);
+const BROWSER = / \((Safari|Chrome|Firefox|Edge)\)$/;
+/** A browser says which one it is in its name ("iPhone XR (Safari)"), until the phone is renamed. */
+const isBrowser = (d: Device) => d.browser ?? BROWSER.test(d.name);
 const isPhone = (d: { kind: DeviceKind }) => d.kind === "iphone" || d.kind === "ipad" || d.kind === "android";
 
 let online = (_id: string) => false;
-/** Told by the phone link: a connected phone always has its own line. */
+/** Told by the phone link. */
 export function onlineCheck(fn: (id: string) => boolean): void {
   online = fn;
 }
 
+/** The models a device may be: Safari only knows a family ("iPhone XR / 11"), the app knows the exact one. */
+function models(d: Device): string[] {
+  const brand = /^(iPhone|iPad) /.exec(d.model)?.[0] ?? "";
+  return d.model.split(" / ").map((m, i) => (i && brand && !m.startsWith(brand) ? brand + m : m).trim().toLowerCase()).filter(Boolean);
+}
+const baseName = (d: Device) => d.name.replace(BROWSER, "").trim();
+/** A name someone chose, not the model given by default. */
+const ownName = (d: Device) => {
+  const n = baseName(d).toLowerCase();
+  return models(d).includes(n) || /^(iphone|ipad|android|appareil|téléphone android)$/.test(n) ? "" : n;
+};
+
 /**
- * The app was reinstalled on this phone: `old` has not been used since `now` was paired.
- * If it ever comes back, it was another phone of the same model, and it gets its own line again.
+ * The same phone, linked several times: by the app and by its browser, or again after a reinstall.
+ * Two apps, or two browsers, in use at the same time are two phones of the same model.
  */
-function replaced(old: Device, now: Device): boolean {
-  return (
-    old !== now && isPhone(old) && isPhone(now) && !isBrowser(old) && !isBrowser(now) &&
-    old.kind === now.kind && !!old.model && old.model === now.model &&
-    (old.name === now.name || (!!old.lastIp && old.lastIp === now.lastIp)) &&
-    old.createdAt < now.createdAt && old.lastSeen < now.createdAt && !online(old.id)
-  );
+function samePhone(a: Device, b: Device): boolean {
+  if (a === b) return true;
+  if (!isPhone(a) || a.kind !== b.kind) return false;
+  if (ownName(a) && ownName(b) && ownName(a) !== ownName(b)) return false;
+  const ma = models(a), mb = models(b);
+  if (!ma.some((m) => mb.includes(m))) return false;
+  if (isBrowser(a) !== isBrowser(b)) return true;
+  const [old, now] = a.createdAt < b.createdAt ? [a, b] : [b, a];
+  return old.lastSeen < now.createdAt && !online(old.id);
 }
 
-/** The line a device is shown on: itself, or the newest entry of the same phone. */
+/** The links of each phone, newest first, the app before the browsers. */
+function phones(): Device[][] {
+  const order = [...devices()].sort((a, b) => Number(isBrowser(a)) - Number(isBrowser(b)) || b.createdAt - a.createdAt);
+  const out: Device[][] = [];
+  for (const d of order) {
+    const mine = out.find((g) => g.every((x) => samePhone(x, d)));
+    if (mine) mine.push(d);
+    else out.push([d]);
+  }
+  return out;
+}
+
+const linksOf = (id: string) => phones().find((g) => g.some((x) => x.id === id)) ?? [];
+
+/** The line a device is shown on. */
 export function lineOf(id: string): Device | undefined {
-  const all = devices();
-  const d = all.find((x) => x.id === id);
-  if (!d) return undefined;
-  return all.filter((x) => replaced(d, x)).sort((a, b) => b.createdAt - a.createdAt)[0] ?? d;
+  return linksOf(id)[0];
 }
 
-/** One entry per phone, for the Devices page. */
-export function deviceLines(): Device[] {
-  return devices().filter((d) => lineOf(d.id) === d);
+/** One entry per phone, for the Devices page: what its links say, put together. */
+export function deviceLines(): (Omit<Device, "tokenHash"> & { links: { id: string; browser: boolean; lastSeen: number }[] })[] {
+  return phones().map((g) => {
+    const { tokenHash: _h, ...line } = g[0];
+    const last = g.reduce((a, b) => (b.lastSeen > a.lastSeen ? b : a));
+    return { ...line, name: baseName(line as Device), lastSeen: last.lastSeen, lastIp: last.lastIp, links: g.map((x) => ({ id: x.id, browser: isBrowser(x) || !isPhone(x), lastSeen: x.lastSeen })) };
+  });
 }
 
 export function deviceByToken(token: string): Device | null {
@@ -122,8 +152,10 @@ export function renameDevice(id: string, name: string): Device {
   if (!d) throw new HttpError(404, "Appareil inconnu");
   const clean = name.replace(/[\x00-\x1f]/g, "").trim().slice(0, 40);
   if (!clean) throw new HttpError(400, "Nom vide");
-  for (const x of devices().filter((x) => lineOf(x.id) === d)) x.name = clean;
-  d.name = clean;
+  for (const x of linksOf(id)) {
+    if (isPhone(x)) x.browser = isBrowser(x); // its name said it until now
+    x.name = clean;
+  }
   saveConfig(loadConfig());
   notify();
   return d;
@@ -138,8 +170,8 @@ export function onRevoke(fn: (id: string) => void): void {
 export function revokeDevice(id: string): void {
   const cfg = loadConfig();
   if (!devices().some((d) => d.id === id)) throw new HttpError(404, "Appareil inconnu");
-  // The older entries shown on the same line lose their access too.
-  const gone = devices().filter((d) => d.id === id || lineOf(d.id)?.id === id).map((d) => d.id);
+  // Everything shown on this line loses its access: the app, its browsers and older links.
+  const gone = linksOf(id).map((d) => d.id);
   cfg.devices = devices().filter((d) => !gone.includes(d.id));
   saveConfig(cfg);
   for (const g of gone) revokeHooks.forEach((fn) => fn(g));
@@ -316,14 +348,15 @@ export function answer(id: string, approve: boolean): Device | null {
     lastIp: r.ip,
     ...(r.client ? { client: r.client } : {}),
     ...(r.os ? { os: r.os } : {}),
+    ...(BROWSER.test(r.name) ? { browser: true } : {}),
   };
   // The same app/browser pairing again (lost cookie, reinstalled app…): replace, don't pile up.
   const same = devices().filter((o) =>
     r.client ? o.client === r.client : !o.client && o.kind === r.kind && o.name === r.name && o.lastIp === r.ip,
   );
-  // Same phone, app reinstalled: it keeps the name given on the PC.
-  const known = devices().filter((o) => !same.includes(o) && replaced(o, d) && o.lastIp === d.lastIp).sort((a, b) => b.lastSeen - a.lastSeen)[0] ?? same[0];
-  if (known) d.name = known.name;
+  // Same phone linked again: it keeps the name given on the PC.
+  const known = same[0] ?? devices().filter((o) => samePhone(o, d)).sort((a, b) => b.lastSeen - a.lastSeen).find((o) => ownName(o));
+  if (known && ownName(known)) d.name = known.name;
   const cfg = loadConfig();
   cfg.devices = [...devices().filter((o) => !same.includes(o)), d];
   saveConfig(cfg);

@@ -1,7 +1,8 @@
 /*
  * Liaison directe entre deux navigateurs (WebRTC), pour la version web de Dualo.
  * La page qui affiche le code est l'hôte ; celle qui le lit est l'invité. L'hôte doit accepter.
- * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu.
+ * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu. Si les deux réseaux l'empêchent,
+ * il passe par un relais (TURN) qui transporte les données chiffrées sans pouvoir les lire.
  */
 export type Phase = "opening" | "waiting" | "expired" | "asking" | "joining" | "connecting" | "on" | "lost" | "refused" | "badcode" | "failed" | "offline";
 
@@ -38,7 +39,7 @@ const HIGH = 4 * 1024 * 1024;
 const LOW = 1024 * 1024;
 const FOLD = 16 * 1024 * 1024; // au-delà, les morceaux passent dans un Blob, que le navigateur peut ranger sur le disque
 const IDLE = 10 * 60_000;
-const ICE: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
+const STUN: RTCIceServer[] = [{ urls: "stun:stun.cloudflare.com:3478" }];
 export const MAX_TEXT = 15_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -55,6 +56,12 @@ async function relay<T>(body: Record<string, unknown>): Promise<{ status: number
   } catch {
     return { status: 0, data: null };
   }
+}
+
+/** Les serveurs qui aident les appareils à se joindre. Sans relais disponible, seulement celui qui leur donne leur adresse. */
+async function servers(who: Record<string, unknown>) {
+  const r = await relay<{ iceServers: RTCIceServer[] | null }>({ op: "ice", ...who });
+  return r.data?.iceServers ?? STUN;
 }
 
 /** Attend que le navigateur ait trouvé ses adresses, sans dépasser 2,5 s. */
@@ -165,7 +172,9 @@ export class Link {
   answerAsk(ok: boolean) { this.decide?.(ok); }
 
   private async offer(run: number, code: string, id: string, n: string) {
-    const pc = this.fresh();
+    const ice = await servers({ code, token: this.token });
+    if (run !== this.run) return false;
+    const pc = this.fresh(ice);
     this.wire(pc.createDataChannel("dualo", { ordered: true }), pc);
     await pc.setLocalDescription(await pc.createOffer());
     await gathered(pc);
@@ -210,7 +219,9 @@ export class Link {
       if (o?.refused) return this.set({ phase: "refused" });
       if (o?.sdp) {
         if (!again) this.set({ phase: "connecting" });
-        const pc = this.fresh();
+        const ice = await servers({ code, id: this.id, n });
+        if (run !== this.run) return;
+        const pc = this.fresh(ice);
         pc.ondatachannel = (e) => this.wire(e.channel, pc);
         try {
           await pc.setRemoteDescription({ type: "offer", sdp: o.sdp });
@@ -230,9 +241,9 @@ export class Link {
   }
 
   /* ------------------------------------------------ connexion */
-  private fresh() {
+  private fresh(iceServers: RTCIceServer[]) {
     this.drop();
-    const pc = new RTCPeerConnection(ICE);
+    const pc = new RTCPeerConnection({ iceServers });
     this.pc = pc;
     let timer: ReturnType<typeof setTimeout> | undefined;
     pc.onconnectionstatechange = () => {

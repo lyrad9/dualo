@@ -77,7 +77,8 @@ export function HistoryPage({ local }: { local: boolean }) {
   const filtered = !!(q || dir !== "all" || kind !== "all" || device !== "all");
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
+    <div className="in-[.is-pc]:flex in-[.is-pc]:h-full in-[.is-pc]:flex-col">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-2 pb-3 sm:px-8 md:pt-4">
       <h1 className="display mb-6 hidden text-4xl md:block">Passé entre les deux</h1>
       <div className="flex items-center gap-2">
         <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-panel px-3 text-sm focus-within:border-brand">
@@ -130,6 +131,9 @@ export function HistoryPage({ local }: { local: boolean }) {
         </SlideRow>
       </div>
 
+      </div>
+      <div className="page-scroll flex-1 [scrollbar-gutter:stable_both-edges]">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-6 sm:px-8 animate-rise">
       {!page ? (
         <div className="flex justify-center py-16"><Spinner className="size-6 text-faint" /></div>
       ) : page.items.length === 0 ? (
@@ -178,6 +182,9 @@ export function HistoryPage({ local }: { local: boolean }) {
           )}
         </>
       )}
+
+      </div>
+      </div>
 
       <ConfirmDialog
         open={clearing}

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Bell, Check, ChevronDown, ChevronLeft, MonitorSmartphone, Plus, Settings as Gear, WifiOff } from "lucide-react";
-import { api, ApiError, setPhoneDevice, type PhoneStatus, type Root, type Status } from "./api";
+import { Bell, ChevronLeft, MonitorSmartphone, Plus, Settings as Gear, WifiOff } from "lucide-react";
+import { api, ApiError, setPhoneDevice, type Root, type Status } from "./api";
 import { IN_APP, NATIVE_TABS, toApp } from "./host";
-import { BatteryBadge } from "./BatteryBadge";
 import { CameraSend, WebcamView } from "./Camera";
 import { ClipboardPage } from "./Clipboard";
-import { Devices, PairRequests, PilotRequest } from "./Devices";
+import { PairRequests, PilotRequest } from "./Devices";
 import { Dock } from "./Dock";
 import { Explorer } from "./Explorer";
-import { FaceToFace } from "./FaceToFace";
+import { FaceToFace, usePoll } from "./FaceToFace";
 import { FilesPage } from "./Files";
 import { HistoryPage } from "./History";
 import { IphoneScreen } from "./IphoneScreen";
@@ -26,11 +25,9 @@ import { Settings } from "./Settings";
 import { SetupPage } from "./Setup";
 import { SharePage } from "./Share";
 import { Button, Empty, Logo, Spinner } from "./ui";
+import { pick, Switcher } from "./Switcher";
 import { UpdateNotice } from "./Update";
 import { UploadProvider } from "./Uploads";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -79,7 +76,7 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
   const feed = useNotifications(status.authorized);
   // The phone app draws the tab bar: tell it where we are.
   useEffect(() => toApp({ type: "route", name: route.name }), [route.name]);
-  // Several phones open at once: the "iPhone" pages show the one picked in the sidebar.
+  // Several phones open at once: the pages show the one picked at the top.
   // Remembered, so a phone that connects later (or a restart) never takes its place.
   const [picked, setPickedState] = useState<string | null>(() => {
     try {
@@ -96,11 +93,9 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
       /* private mode */
     }
   };
-  const phones = phone.phones ?? [];
-  // Not picked yet (or gone): stay on the phone connected first, not the newest one.
-  const current = phones.find((p) => p.deviceId === picked) ?? [...phones].sort((a, b) => a.connectedAt - b.connectedAt)[0];
-  setPhoneDevice(phones.length > 1 && current ? current.deviceId : null);
-  const shown: PhoneStatus = current ? { ...phone, name: current.name, model: current.model, deviceId: current.deviceId, battery: current.battery } : phone;
+  const devices = usePoll(api.devices, 4000, "devices", status.local) ?? [];
+  const shown = pick(devices, phone, picked);
+  setPhoneDevice((phone.phones?.length ?? 0) > 1 && shown.connected ? shown.deviceId ?? null : null);
   if (route.name === "join") return <Join initialCode={route.code} away={status.away} />;
   if (!status.authorized || route.name === "unpaired") return <Join away={status.away} />;
   if (status.local && (route.name === "remote" || route.name === "screen")) {
@@ -152,11 +147,11 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
     title = parts.at(-1) ?? root?.name ?? "";
     back = parts.length ? { name: "pc", root: route.root, path: parts.slice(0, -1).join("/") } : { name: "files" };
   } else if (route.name === "phone") {
-    page = <PhoneGallery key={current?.deviceId} status={shown} />;
+    page = <PhoneGallery key={shown.deviceId} status={shown} local={status.local} />;
     title = "Photos";
     back = tab("files");
   } else if (route.name === "phonefiles") {
-    page = <PhoneFiles key={current?.deviceId} status={shown} path={route.path} />;
+    page = <PhoneFiles key={shown.deviceId} status={shown} path={route.path} local={status.local} />;
     const parts = route.path ? route.path.split("/") : [];
     title = parts.at(-1) ?? "Documents du téléphone";
     back = parts.length ? { name: "phonefiles", path: parts.slice(0, -1).join("/") } : { name: "files" };
@@ -201,12 +196,8 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
     page = <NotificationsPage feed={feed} />;
     title = "Notifications";
     back = { name: "home" };
-  } else if (route.name === "devices") {
-    page = pcOnly(<Devices />);
-    title = "Appareils";
-    back = { name: "settings" };
   } else if (route.name === "settings") {
-    page = pcOnly(<Settings onRootsChanged={loadRoots} />);
+    page = pcOnly(<Settings tab={route.tab} onRootsChanged={loadRoots} />);
     title = "Réglages";
     back = { name: "home" };
   } else {
@@ -215,7 +206,6 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
 
   // On the PC's wide window: the page this one was opened from (folders have their own path).
   const ABOVE: Partial<Record<Route["name"], { label: string; to: Route }>> = {
-    devices: { label: "Réglages", to: { name: "settings" } },
     history: { label: "Fichiers", to: { name: "files" } },
     clipboard: { label: "Commandes", to: { name: "actions" } },
     player: { label: "Commandes", to: { name: "actions" } },
@@ -224,6 +214,8 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
     phone: { label: "Fichiers", to: { name: "files" } },
   };
   const above = status.local ? ABOVE[route.name] : undefined;
+  // PC: these pages keep their head in place and scroll by themselves (.page-scroll).
+  const fixed = status.local && ["pc", "phone", "phonefiles", "settings", "history", "notifications"].includes(route.name);
 
   return (
     <UploadProvider>
@@ -239,15 +231,15 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
           />
         ) : (
           <>
-            {status.local && <TopBar phone={shown} phones={phones} onPick={setPicked} home={route.name === "home"} />}
+            {status.local && <TopBar><Switcher phone={shown} devices={devices} onPick={setPicked} /></TopBar>}
             {!(status.local && route.name === "home") && <PhoneBar title={title} back={back} local={status.local} unread={feed.unread} />}
-            <main className={`min-h-0 flex-1 overflow-y-auto pb-dock scrollbar-thin ${status.local && route.name === "home" ? "lg:overflow-visible" : ""}`}>
+            <main className={`min-h-0 flex-1 ${fixed ? "flex flex-col overflow-hidden" : "overflow-y-auto pb-dock scrollbar-thin"} ${status.local && route.name === "home" ? "lg:overflow-visible" : ""}`}>
               {above && (
-                <a href={href(above.to)} className="mt-2 ml-4 hidden w-fit items-center gap-1 rounded-full py-1.5 pr-3.5 pl-2 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-brand/10 hover:text-brand md:inline-flex">
+                <a href={href(above.to)} className="mt-2 ml-4 hidden w-fit shrink-0 items-center gap-1 rounded-full py-1.5 pr-3.5 pl-2 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-brand/10 hover:text-brand md:inline-flex">
                   <ChevronLeft className="size-5" aria-hidden="true" /> {above.label}
                 </a>
               )}
-              {page}
+              {fixed ? <div className="min-h-0 flex-1">{page}</div> : page}
             </main>
           </>
         )}
@@ -264,48 +256,17 @@ function Center({ children }: { children: ReactNode }) {
   return <div className="flex h-full items-center justify-center">{children}</div>;
 }
 
-/** PC: the logo, the phone in use, and the way to add one. */
-function TopBar({
-  phone, phones, onPick, home,
-}: { phone: PhoneStatus; phones: NonNullable<PhoneStatus["phones"]>; onPick: (id: string) => void; home: boolean }) {
-  const pill = (
-    <>
-      <span className="size-2 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
-      <span className="max-w-44 truncate">{phone.name ?? "Téléphone"}</span>
-      <BatteryBadge battery={phone.battery} className="text-fg/80" />
-    </>
-  );
-  const several = phones.length > 1;
+/** PC: the logo, the device in use, and the way to add one. */
+function TopBar({ children }: { children: ReactNode }) {
   return (
     <header className="relative z-30 flex h-[72px] shrink-0 items-center gap-3 px-4 sm:px-7">
-      <a href="#/" aria-label="Dualo, accueil" className="rounded-lg">
+      <a href="#/" aria-label="Dualo, accueil" className="-ml-1 rounded-lg">
         <Logo />
       </a>
       <div className="flex-1" />
-      {several ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger className="dock flex h-10 items-center gap-2 rounded-2xl pr-2.5 pl-3.5 text-sm font-semibold" aria-label={`Téléphone affiché : ${phone.name}. En choisir un autre`}>
-            {pill}
-            <ChevronDown className="size-4 text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64 rounded-xl">
-            <DropdownMenuLabel>Téléphone affiché</DropdownMenuLabel>
-            {phones.map((p) => (
-              <DropdownMenuItem key={p.deviceId} onSelect={() => onPick(p.deviceId)} className="rounded-lg">
-                <Check className={p.deviceId === phone.deviceId ? "size-4" : "size-4 opacity-0"} />
-                <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                <BatteryBadge battery={p.battery} />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : (
-        phone.connected && !home && (
-          <a href="#/" className="dock hidden h-10 items-center gap-2 rounded-2xl px-3.5 text-sm font-semibold sm:flex">{pill}</a>
-        )
-      )}
-      <a href="#/pair" className="dock flex h-10 items-center gap-1.5 rounded-2xl px-3.5 text-sm font-semibold transition-colors hover:text-accent-foreground">
-        <Plus className="size-4" /> Connecter un appareil
+      {children}
+      <a href="#/pair" aria-label="Connecter un appareil" className="dock flex h-10 shrink-0 items-center gap-1.5 rounded-2xl px-3.5 text-sm font-semibold transition-colors hover:text-accent-foreground">
+        <Plus className="size-4" /> <span className="max-sm:hidden">Connecter un appareil</span>
       </a>
     </header>
   );

@@ -41,11 +41,11 @@ export function Devices() {
   if (error) return <p className="p-8 text-red-500">{error}</p>;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pt-2 pb-6 sm:px-8 md:pt-4 animate-rise">
+    <div>
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h1 className="display hidden text-4xl md:block">Appareils</h1>
-          <p className="mt-2.5 text-sm text-muted-foreground">Les téléphones et navigateurs qui ont accès à ce PC. Safari et l'app ont chacun leur ligne : tu peux en déconnecter un sans toucher à l'autre.</p>
+          <h2 className="font-semibold">Appareils</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Ceux qui ont accès à ce PC. Un téléphone n'a qu'une ligne, pour l'app et son navigateur.</p>
         </div>
         <a href="#/pair">
           <Button variant="primary" icon={<Plus className="size-4" />}>Ajouter</Button>
@@ -55,13 +55,13 @@ export function Devices() {
       {!list ? (
         <div className="flex justify-center p-16"><Spinner className="size-6 text-faint" /></div>
       ) : list.length === 0 ? (
-        <div className="mt-8 rounded-2xl border border-dashed border-line">
+        <div className="mt-4 rounded-2xl border border-dashed border-line">
           <Empty icon={<MonitorSmartphone className="size-6" />} title="Aucun appareil appairé">
             <a className="text-brand" href="#/pair">Connecte ton téléphone</a> pour parcourir ce PC depuis ton téléphone.
           </Empty>
         </div>
       ) : (
-        <ul className="mt-8 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">
+        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">
           {list.map((d) => {
             const K = KIND[d.kind] ?? KIND.browser;
             const st = seen(d);
@@ -148,7 +148,7 @@ export function Devices() {
         }
       >
         <p className="text-sm text-muted-foreground">
-          Cet appareil perd immédiatement l'accès à ce PC (dossiers, pilotage). Pour le reconnecter, il faudra l'appairer de nouveau avec le code.
+          Cet appareil perd immédiatement l'accès à ce PC (dossiers, pilotage), dans l'app comme dans son navigateur. Pour le reconnecter, il faudra l'appairer de nouveau avec le code.
         </p>
       </Dialog>
     </div>

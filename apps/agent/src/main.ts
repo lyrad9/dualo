@@ -2,11 +2,11 @@ import { spawn } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
 import { mkdir, stat } from "node:fs/promises";
-import { basename, join, resolve, normalize } from "node:path";
+import { basename, dirname, join, resolve, normalize } from "node:path";
 import QRCode from "qrcode";
 import { clientIp, deviceOf, isAuthorized, isLocal, lanAddresses, detectRoutedAddresses, viaTunnel, COOKIE } from "./auth.ts";
 import { answer, claim, claimWithPassword, deviceByToken, deviceLines, pairingCode, pendingRequests, proofs, renameDevice, renewCode, revokeAll, revokeDevice, setAwayPassword, waitForAnswer } from "./devices.ts";
-import { loadConfig, saveConfig, CONFIG_DIR } from "./config.ts";
+import { loadConfig, saveConfig, CONFIG_DIR, FOLDERS } from "./config.ts";
 import { clearFeed, feed, markRead, notify, plural } from "./notify.ts";
 import { setWinApp, winApps } from "./winnotify.ts";
 import { stopLinuxNotify } from "./linuxnotify.ts";
@@ -17,7 +17,8 @@ import { cleanComponents, installComponents, listComponents, removeComponent, se
 import { features, IS_WIN, OS } from "./platform.ts";
 import { reveal } from "./unix.ts";
 import { cleanCache, hasFfmpeg, hlsDir, playableDirectly, probe, startHls, stopAllTranscodes, thumbnail } from "./media.ts";
-import { checkRoom, cleanName, receiveUpload } from "./upload.ts";
+import { saveAs } from "./savedialog.ts";
+import { checkRoom, cleanName, receiveUpload, savePulled } from "./upload.ts";
 import { recycle, renameEntry } from "./actions.ts";
 import {
   ask, currentPhone, forgetPhoneCache, phoneStat, handleUpgrade, isPhoneOnline, withPhone, outboxClear, outboxPath, outboxPrepare, phoneStatus, phoneThumb, pullToCache, servePhoneFile,
@@ -86,6 +87,9 @@ function srcParam(url: URL): string {
 const asked = new Map<string, number>();
 /** Files received lately, by the id the phone gave to each send. */
 const received = new Map<string, string[]>();
+
+/** The last video of the phone's screen, while its "Enregistrer sous" window is open. */
+let saving: ReturnType<typeof saveAs> | null = null;
 
 const routes: Record<string, Handler> = {
   "GET /api/status": async (req, res, url) => {
@@ -308,6 +312,24 @@ const routes: Record<string, Handler> = {
     sendJson(res, 200, { saved: names, gallery });
   },
 
+  /** The other way: photos and files of the phone, put in the PC's Downloads. */
+  "POST /api/phone/save": localOnly(async (req, res) => {
+    const { srcs } = await readJson<{ srcs: string[] }>(req);
+    if (!Array.isArray(srcs) || !srcs.length || !srcs.every((s) => /^[af]:/.test(s)) || srcs.length > 500) throw new HttpError(400, "Liste invalide");
+    const ph = currentPhone();
+    const saved: string[] = [];
+    await mkdir(FOLDERS.downloads, { recursive: true });
+    for (const src of srcs) {
+      const s = await phoneStat(src);
+      await checkRoom(FOLDERS.downloads, s.size);
+      const path = await savePulled(await pullToCache(src), FOLDERS.downloads, s.name, s.mtime);
+      record({ dir: "to-pc", via: "upload", name: basename(path), size: s.size, device: ph.deviceId, deviceName: ph.name, path });
+      saved.push(basename(path));
+    }
+    const root = cfg.roots.find((r) => resolve(r.path) === resolve(FOLDERS.downloads));
+    sendJson(res, 200, { saved, link: root ? `#/pc/${root.id}` : null });
+  }),
+
   "POST /api/phone/send": async (req, res) => {
     const { id, dir } = await outboxPrepare();
     try {
@@ -367,9 +389,26 @@ const routes: Record<string, Handler> = {
       sendJson(res, 200, { recording: true });
     } else {
       const file = await stopRecording();
-      if (file) notify({ to: "pc", kind: "file", title: "Enregistrement du téléphone prêt", body: file });
-      sendJson(res, 200, { recording: false, file });
+      if (file) {
+        const usual = join(FOLDERS.videos, "Dualo");
+        await mkdir(usual, { recursive: true });
+        saving = saveAs(file, cfg.videoDir && existsSync(cfg.videoDir) ? cfg.videoDir : usual, usual).then((r) => {
+          if (r.chosen) {
+            cfg.videoDir = dirname(r.path);
+            saveConfig(cfg);
+          }
+          notify({ to: "pc", kind: "file", title: "Enregistrement du téléphone prêt", body: r.path });
+          return r;
+        });
+        saving.catch((e) => console.warn(`[vidéo] ${(e as Error).message}`));
+      }
+      sendJson(res, 200, { recording: false, saving: Boolean(file) });
     }
+  }),
+  /** Answers once the user has said where the last video goes. */
+  "GET /api/airplay/saved": localOnly(async (_req, res) => {
+    if (!saving) throw new HttpError(404, "Aucune vidéo");
+    sendJson(res, 200, await saving);
   }),
 
   // ----- Android screen on the PC (scrcpy) -----
@@ -462,11 +501,16 @@ const routes: Record<string, Handler> = {
     sendJson(
       res,
       200,
-      deviceLines().map(({ tokenHash: _h, ...d }) => ({
-        ...d,
-        phoneOnline: isPhoneOnline(d.id),
-        piloting: remote.devices?.includes(d.id) ?? false,
-      })),
+      deviceLines().map(({ links, ...d }) => {
+        const piloting = (id: string) => remote.devices?.includes(id) ?? false;
+        return {
+          ...d,
+          phoneOnline: links.some((l) => isPhoneOnline(l.id)),
+          piloting: links.some((l) => piloting(l.id)),
+          // Here right now: the app holds a line open, a browser asks for news every few seconds.
+          links: links.map((l) => ({ ...l, live: l.browser ? piloting(l.id) || Date.now() - l.lastSeen < 60_000 : isPhoneOnline(l.id) })),
+        };
+      }),
     );
   }),
 

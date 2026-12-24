@@ -1,7 +1,7 @@
 import busboy from "busboy";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, existsSync, type WriteStream } from "node:fs";
-import { rename, rm, stat, statfs } from "node:fs/promises";
+import { copyFile, rename, rm, stat, statfs, utimes } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { basename, extname, join } from "node:path";
 import { HttpError } from "./http.ts";
@@ -31,6 +31,21 @@ function settle(tmp: string, dir: string, name: string): Promise<string> {
   });
   naming = job.catch(() => {});
   return job;
+}
+
+/** A file already fetched from the phone (in the cache): goes to dir, with its own date. Gives its path. */
+export async function savePulled(cached: string, dir: string, name: string, mtime: number): Promise<string> {
+  const tmp = join(dir, `.${randomUUID()}.part`);
+  try {
+    await copyFile(cached, tmp);
+    if (mtime) await utimes(tmp, new Date(), new Date(mtime)).catch(() => {});
+    const path = join(dir, await settle(tmp, dir, cleanName(name)));
+    await rm(cached, { force: true });
+    return path;
+  } catch (e) {
+    await rm(tmp, { force: true });
+    throw e;
+  }
 }
 
 const size = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} Go` : `${Math.max(1, Math.round(n / 1e6))} Mo`);
