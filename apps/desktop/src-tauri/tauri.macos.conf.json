@@ -11,7 +11,9 @@
       "node/node": "node/node",
       "helper/dualo-helper": "helper/dualo-helper",
       "ffmpeg/": "ffmpeg/",
-      "cloudflared/": "cloudflared/"
+      "cloudflared/": "cloudflared/",
+      "scrcpy/": "scrcpy/",
+      "uxplay/": "uxplay/"
     },
     "macOS": {
       "minimumSystemVersion": "13.5",

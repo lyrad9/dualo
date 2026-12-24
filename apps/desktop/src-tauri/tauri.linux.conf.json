@@ -12,7 +12,9 @@
       "node/node": "node/node",
       "helper/dualo-helper": "helper/dualo-helper",
       "ffmpeg/": "ffmpeg/",
-      "cloudflared/": "cloudflared/"
+      "cloudflared/": "cloudflared/",
+      "scrcpy/": "scrcpy/",
+      "uxplay/": "uxplay/"
     },
     "linux": {
       "deb": {
@@ -23,7 +25,11 @@
         "recommends": [
           "playerctl",
           "pulseaudio-utils",
-          "gstreamer1.0-plugins-good"
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-base",
+          "gstreamer1.0-plugins-bad",
+          "gstreamer1.0-libav",
+          "pkexec | policykit-1"
         ],
         "section": "utils"
       },
@@ -34,7 +40,12 @@
         ],
         "recommends": [
           "playerctl",
-          "pulseaudio-utils"
+          "pulseaudio-utils",
+          "gstreamer1-plugins-base",
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugins-bad-free",
+          "gstreamer1-plugin-libav",
+          "polkit"
         ]
       }
     }

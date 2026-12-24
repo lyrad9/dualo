@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellOff, CheckCheck, FileUp, MonitorSmartphone, Smartphone, Trash2, AppWindow, Info } from "lucide-react";
 import { toast } from "sonner";
 import { api, type IphoneNotify, type IphoneNotifyStatus, type Note, type WinApp } from "./api";
+import { pcOs } from "./os";
 import { Button, Empty, Spinner } from "./ui";
 import { Switch } from "@/components/ui/switch";
 
@@ -141,7 +142,7 @@ export function WinNotifySettings() {
   }, []);
   return (
     <section className="mt-10">
-      <h2 className="font-semibold">Notifications Windows sur le téléphone</h2>
+      <h2 className="font-semibold">Notifications {pcOs() === "linux" ? "de Linux" : "Windows"} sur le téléphone</h2>
       <p className="mt-0.5 text-sm text-muted-foreground">
         Choisis les apps dont les notifications sont envoyées à tes téléphones. Elles s'affichent quand l'app Dualo est ouverte sur le téléphone (et à son ouverture, dans l'onglet Notifications).
       </p>

@@ -81,9 +81,11 @@ export const features: Features = {
       : "Le programme de contrôle à distance est absent de cette installation.",
   laser: IS_WIN || (IS_LINUX && existsSync(HELPER) && !WAYLAND),
   // MFCreateVirtualCamera appeared with Windows 11 (build 22000).
-  webcam: IS_WIN && Number(release().split(".")[2]) >= 22000,
-  airplay: IS_WIN,
+  // Linux: v4l2loopback (linuxcam.ts). macOS wants an extension signed by a paid Apple account.
+  webcam: IS_LINUX || (IS_WIN && Number(release().split(".")[2]) >= 22000),
+  airplay: true,
   secondScreen: IS_WIN,
-  osNotifications: IS_WIN,
+  // macOS gives no way to read the notifications of other apps.
+  osNotifications: IS_WIN || IS_LINUX,
   dynamicLock: IS_WIN,
 };

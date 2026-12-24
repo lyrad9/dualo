@@ -3,7 +3,7 @@
 //   node scripts/smoke.mjs <resources folder>
 // DUALO_SMOKE_SCREEN=0 skips the live screen (CI Macs have not granted the permission).
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -37,6 +37,12 @@ const enc = await run(ffmpeg, ["-hide_banner", "-encoders"]);
 check("ffmpeg embarqué", enc.out.includes("libx264"), enc.code ? enc.out.slice(0, 200) : "");
 check("ffprobe embarqué", (await run(join(dir, "ffmpeg", `ffprobe${exe}`), ["-version"])).code === 0);
 check("cloudflared embarqué", (await run(join(dir, "cloudflared", `cloudflared${exe}`), ["--version"])).code === 0);
+if (!WIN) {
+  const adb = await run(join(dir, "scrcpy", "adb"), ["version"]);
+  check("adb embarqué (écran Android)", adb.code === 0 && existsSync(join(dir, "scrcpy", "scrcpy-server")), adb.code ? adb.out.slice(0, 200) : "");
+  const air = await run(join(dir, "uxplay", "bin", "uxplay"), ["-h"]);
+  check("UxPlay embarqué (écran de l'iPhone)", air.out.includes("-vrtp"), air.out.includes("-vrtp") ? "" : `code ${air.code} ${air.out.slice(0, 400)}`);
+}
 }
 // Windows: they are compressed, and unpacked by the agent further down.
 if (!WIN) await programs(root);
@@ -104,6 +110,35 @@ if (status) {
   check("ffmpeg vu par l'agent", status.ffmpeg === true);
   const page = await fetch(`http://127.0.0.1:${PORT}/`).then((r) => r.text());
   check("interface servie", page.includes("<div id=\"root\""));
+  if (!WIN) {
+    const get = (path) => fetch(`http://127.0.0.1:${PORT}${path}`).then((r) => r.json());
+    const wait = async (test, seconds) => {
+      for (let i = 0; i < seconds * 2; i++) {
+        const v = await test();
+        if (v) return v;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      return null;
+    };
+    check("écran Android prêt", (await get("/api/android")).installed === true);
+    // It starts 3 s after the agent; still there 5 s later means that it has all it needs.
+    await wait(async () => (await get("/api/airplay/status")).running, 15);
+    await new Promise((r) => setTimeout(r, 5000));
+    const air = await get("/api/airplay/status");
+    const airLog = ["cache/dualo", "Library/Caches/Dualo", "cache/Dualo"].map((d) => join(home, d, "uxplay.log")).find((f) => existsSync(f));
+    check("récepteur de l'iPhone en marche", air.running && !air.missing, air.running && !air.missing ? "" : `${JSON.stringify(air)} ${airLog ? readFileSync(airLog, "utf8").slice(-800) : log.slice(-400)}`);
+    if (process.env.DUALO_SMOKE_NOTIFY === "1") {
+      await run("notify-send", ["-a", "Essai", "Titre d'essai", "Texte"]);
+      const seen = await wait(async () => (await get("/api/winnotify/apps")).find((a) => a.id === "Essai"), 8);
+      check("notifications de Linux lues", !!seen, seen ? "" : log.slice(-300));
+    }
+    if (process.env.DUALO_SMOKE_WEBCAM === "1") {
+      const cam = await wait(async () => ((c) => c.webcam.state === "on" && c.webcam)(await get("/api/camera")), 15);
+      const shot = join(home, "webcam.jpg");
+      const r = await run(join(root, "ffmpeg", "ffmpeg"), ["-hide_banner", "-loglevel", "error", "-f", "v4l2", "-i", "/dev/video42", "-frames:v", "1", "-y", shot]);
+      check("webcam « Dualo » lisible par une autre app", !!cam && existsSync(shot), `${JSON.stringify((await get("/api/camera")).webcam)} ${r.out.slice(0, 300)}`);
+    }
+  }
   if (process.env.DUALO_SMOKE_SCREEN !== "0") {
     // Wait for the first H.264 pictures, as the phone would.
     const got = await new Promise((done) => {

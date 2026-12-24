@@ -3,6 +3,7 @@ import { Video } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "./api";
 import { IN_APP, toApp } from "./host";
+import { pcOs } from "./os";
 import { Button, Spinner } from "./ui";
 
 /**
@@ -118,14 +119,14 @@ function WebcamSetup() {
   }, []);
   if (!w) return null;
   if (!w.available) {
-    return <p className="mx-4 mt-3 text-sm text-muted-foreground">L'image s'affiche ici. La webcam « Dualo » pour Meet, Teams et Zoom n'existe pour l'instant que sur Windows 11.</p>;
+    return <p className="mx-4 mt-3 text-sm text-muted-foreground">L'image s'affiche ici. La webcam « Dualo » pour Meet, Teams et Zoom n'existe pour l'instant que sur Windows 11 et Linux.</p>;
   }
   if (!w.installed) {
     return (
       <div className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl bg-panel p-4 shadow-[0_18px_34px_-22px_rgb(11_16_32/0.45)] sm:flex-row sm:items-center">
         <div className="flex-1 text-sm">
           <p className="font-semibold">Webcam « Dualo » pour Meet, Teams, Zoom</p>
-          <p className="text-muted-foreground">Installe-la une fois : Windows va te demander une confirmation. Ensuite, choisis « Dualo » comme caméra dans tes visios.</p>
+          <p className="text-muted-foreground">Installe-la une fois : {pcOs() === "linux" ? "Linux va te demander ton mot de passe" : "Windows va te demander une confirmation"}. Ensuite, choisis « Dualo » comme caméra dans tes visios.</p>
         </div>
         <Button
           variant="primary"
@@ -136,7 +137,7 @@ function WebcamSetup() {
               const r = await api.installWebcam();
               setW(r);
               if (r.installed) toast.success("Webcam « Dualo » installée");
-              else toast.error("Installation refusée ou incomplète : réessaie et accepte la demande de Windows.");
+              else toast.error((pcOs() === "linux" && r.detail) || "Installation refusée ou incomplète : réessaie et accepte la demande.");
             } catch (e) {
               toast.error((e as Error).message);
             } finally {
@@ -144,7 +145,7 @@ function WebcamSetup() {
             }
           }}
         >
-          {busy ? "En attente de Windows…" : "Installer la webcam"}
+          {busy ? "Installation en cours…" : "Installer la webcam"}
         </Button>
       </div>
     );

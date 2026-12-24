@@ -9,6 +9,7 @@ import { answer, claim, claimWithPassword, deviceByToken, deviceLines, pairingCo
 import { loadConfig, saveConfig, CONFIG_DIR } from "./config.ts";
 import { clearFeed, feed, markRead, notify, plural } from "./notify.ts";
 import { setWinApp, winApps } from "./winnotify.ts";
+import { stopLinuxNotify } from "./linuxnotify.ts";
 import { findRoot, listDir, safePath, serveFile, kindOf } from "./files.ts";
 import { HttpError, readJson, readRaw, sendJson } from "./http.ts";
 import app from "../../desktop/package.json" with { type: "json" };
@@ -878,6 +879,7 @@ server.headersTimeout = 30_000;
 function shutdown(): void {
   stopRemote();
   stopWebcam();
+  stopLinuxNotify();
   stopLaser();
   stopTunnel();
   stopAncs();
