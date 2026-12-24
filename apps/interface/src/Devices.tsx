@@ -45,7 +45,7 @@ export function Devices() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="display hidden text-4xl md:block">Appareils</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Les téléphones et navigateurs qui ont accès à ce PC. Chacun a sa propre clé : tu peux en déconnecter un sans toucher aux autres.</p>
+          <p className="mt-2.5 text-sm text-muted-foreground">Les téléphones et navigateurs qui ont accès à ce PC. Safari et l'app ont chacun leur ligne : tu peux en déconnecter un sans toucher à l'autre.</p>
         </div>
         <a href="#/pair">
           <Button variant="primary" icon={<Plus className="size-4" />}>Ajouter</Button>
@@ -156,6 +156,46 @@ export function Devices() {
 }
 
 /** On the PC: pops up whenever a device asks to be paired. */
+/** A phone would like to pilot this PC: it is off until someone here says yes. */
+export function PilotRequest() {
+  const [name, setName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const tick = () => api.remoteStatus().then((s) => alive && setName(s.asking)).catch(() => {});
+    tick();
+    const t = setInterval(tick, 2500);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  const answer = async (on: boolean) => {
+    setBusy(true);
+    await api.setRemote(on).catch(() => {});
+    setName(null);
+    setBusy(false);
+  };
+  return (
+    <Dialog
+      open={!!name}
+      onClose={() => answer(false)}
+      title="Pilotage"
+      footer={
+        <>
+          <Button variant="ghost" disabled={busy} onClick={() => answer(false)}>Refuser</Button>
+          <Button variant="primary" disabled={busy} onClick={() => answer(true)}>Activer le pilotage</Button>
+        </>
+      }
+    >
+      <div className="pt-1 text-sm">
+        <p className="text-base font-semibold">« {name} » voudrait piloter ce PC</p>
+        <p className="mt-2 text-muted-foreground">Tes appareils connectés verront l'écran et contrôleront la souris et le clavier. Tu peux l'arrêter quand tu veux dans Réglages › Pilotage.</p>
+      </div>
+    </Dialog>
+  );
+}
+
 export function PairRequests() {
   const [queue, setQueue] = useState<PairRequest[]>([]);
   const [busy, setBusy] = useState(false);
@@ -207,7 +247,7 @@ export function PairRequests() {
             </p>
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-sunken p-3 text-muted-foreground">
               <ShieldAlert className="mt-0.5 size-4 shrink-0 text-amber-500" />
-              Autorise seulement si c'est toi qui viens de saisir le code sur cet appareil. Il pourra parcourir tes dossiers partagés et piloter ce PC.
+              Autorise seulement si c'est toi qui viens de saisir le code sur cet appareil. Il pourra parcourir tes dossiers partagés. Pour qu'il pilote aussi ce PC, il faudra l'activer toi-même.
             </p>
           </div>
         </div>

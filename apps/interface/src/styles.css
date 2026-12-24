@@ -566,6 +566,14 @@ button {
   top: 4%;
   transform: rotate(6deg);
 }
+/* Only one picture: as wide as the folder. */
+.folder.single img {
+  left: 5%;
+  top: -1%;
+  width: 90%;
+  aspect-ratio: 1.7;
+  transform: rotate(-1.5deg);
+}
 .folder .front {
   position: absolute;
   inset: 34% 0 0;
@@ -591,6 +599,9 @@ button {
 @media (hover: hover) {
   .folder:hover img {
     transform: translateY(-9px) rotate(-8deg);
+  }
+  .folder.single:hover img {
+    transform: translateY(-9px) rotate(-1.5deg);
   }
   .folder:hover img + img {
     transform: translateY(-9px) rotate(9deg);

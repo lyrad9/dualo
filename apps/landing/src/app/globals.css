@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Classes cherchées dans src seulement : video/tmp contient des fichiers verrouillés pendant les rendus. */
+@import "tailwindcss" source("..");
 
 /* Couleurs et police de Dualo (apps/interface/src/styles.css) : un seul thème, clair. */
 @theme {
@@ -21,6 +22,25 @@
   --color-faint: #9aa1b2;
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Noms attendus par les composants shadcn/ui, branchés sur les couleurs de Dualo. « muted » reste une couleur de texte. */
+  --color-background: var(--color-canvas);
+  --color-foreground: var(--color-fg);
+  --color-popover: #ffffff;
+  --color-popover-foreground: var(--color-fg);
+  --color-primary: var(--color-brand);
+  --color-primary-foreground: #ffffff;
+  --color-accent: var(--color-brand-50);
+  --color-accent-foreground: var(--color-fg);
+  --color-muted-foreground: var(--color-muted);
+  --color-border: var(--color-line);
+  --color-input: var(--color-line);
+  --color-ring: var(--color-brand);
+
+  --animate-accordion-down: accordion-down 240ms var(--ease-out-soft);
+  --animate-accordion-up: accordion-up 180ms var(--ease-out-soft);
+  @keyframes accordion-down { from { height: 0; } to { height: var(--radix-accordion-content-height); } }
+  @keyframes accordion-up { from { height: var(--radix-accordion-content-height); } to { height: 0; } }
 }
 
 :root {
@@ -171,7 +191,13 @@ details.faq[open]::details-content { block-size: auto; }
 @keyframes typing { 0%, 8% { width: 0; } 60%, 92% { width: 100%; } 100% { width: 100%; } }
 @keyframes wave { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
 @keyframes shake { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-12deg); } 20%, 40% { transform: rotate(12deg); } }
-@keyframes drain { 0% { width: 82%; background: #34c759; } 70% { width: 15%; background: #34c759; } 75%, 100% { width: 15%; background: #ff453a; } }
+/* Batterie : elle descend jusqu'à 15 %, et la notification n'arrive qu'à ce moment-là. */
+@keyframes drain { 0%, 6% { width: 82%; background: #34c759; } 50% { width: 15%; background: #34c759; } 53%, 100% { width: 15%; background: #ff453a; } }
+@keyframes low { 0%, 53% { opacity: 0; transform: translateY(14px) scale(0.97); } 59%, 95% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes arrived { 0%, 55% { opacity: 0; } 58%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes unpaired { 0%, 38% { opacity: 1; filter: none; } 48%, 90% { opacity: 0.4; filter: grayscale(1); } 100% { opacity: 1; filter: none; } }
+@keyframes cut { 0%, 30% { opacity: 1; } 38%, 92% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes keyout { 0%, 28% { opacity: 1; translate: 0 0; rotate: 0deg; } 40% { opacity: 0; translate: 0 16px; rotate: 14deg; } 90% { opacity: 0; translate: 0 0; rotate: 0deg; } 100% { opacity: 1; } }
 @keyframes rise { 0% { opacity: 0; transform: translateY(14px) scale(0.97); } 12%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
 @keyframes press { 0%, 40%, 100% { transform: scale(1); } 48% { transform: scale(0.92); } 56% { transform: scale(1); } }
 @keyframes hop { 0% { left: 6%; opacity: 0; } 10% { opacity: 1; } 80% { opacity: 1; } 90%, 100% { left: 78%; opacity: 0; } }
@@ -203,3 +229,33 @@ details.faq[open]::details-content { block-size: auto; }
   line-height: 1.45;
   letter-spacing: -0.012em;
 }
+
+/* ---------- version web ---------- */
+.web-half-l { animation: half 1.5s var(--ease-out-soft) infinite alternate; --d: -34px; }
+.web-half-r { animation: half 1.5s var(--ease-out-soft) infinite alternate; --d: 34px; }
+@keyframes half { from { transform: translateX(var(--d)); } to { transform: none; } }
+.web-folder { position: relative; aspect-ratio: 1.3; transition: transform 250ms var(--ease-out-soft); }
+.web-folder.over { transform: scale(1.03); }
+.web-folder .back { position: absolute; inset: 11% 0 0; border-radius: 10px 26px 30px 30px; background: #1d3fc4; }
+.web-folder .back::before { content: ""; position: absolute; left: 0; bottom: calc(100% - 26px); width: 40%; height: 48px; border-radius: 22px 22px 0 0; background: inherit; }
+.web-folder img { position: absolute; top: 3%; width: 42%; aspect-ratio: 1; object-fit: cover; border: 5px solid #fff; border-radius: 16px; transition: transform 350ms var(--ease-out-soft); }
+.web-folder img.a { left: 9%; transform: rotate(-5deg); }
+.web-folder img.b { left: 47%; top: 5%; transform: rotate(6deg); }
+.web-folder img.one { left: 6%; width: 88%; aspect-ratio: 1.7; transform: rotate(-1.5deg); }
+.web-folder.over img { transform: translateY(-14px); }
+.web-folder .front {
+  position: absolute; inset: 36% 0 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 26px; border-radius: 26px 26px 30px 30px; color: #fff;
+  background: linear-gradient(180deg, #4f74ff, #2e5bff);
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / 0.35), 0 -8px 20px -8px rgb(11 16 32 / 0.35), 0 26px 40px -24px rgb(23 52 168 / 0.8);
+  transform-origin: bottom; transition: transform 250ms var(--ease-out-soft);
+}
+.web-folder.over .front { transform: perspective(900px) rotateX(-14deg); }
+.web-white, .web-ghost { height: 48px; padding: 0 20px; border-radius: 14px; font-size: 15px; font-weight: 600; transition: transform 120ms ease-out; }
+.web-white { background: #fff; color: var(--color-brand); }
+.web-ghost { background: rgb(11 16 32 / 0.22); color: #fff; }
+.web-white:active, .web-ghost:active { transform: scale(0.97); }
+.web-act { flex-shrink: 0; height: 40px; display: inline-flex; align-items: center; padding: 0 13px; border-radius: 11px; font-size: 14px; font-weight: 600; background: var(--color-sunken); }
+.web-act.strong { background: var(--color-brand); color: #fff; }
+.web-white:focus-visible, .web-ghost:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .web-half-l, .web-half-r { animation: none; } }
+@media (max-width: 480px) { .web-folder { aspect-ratio: 1.08; } .web-folder .front { padding: 20px; } }

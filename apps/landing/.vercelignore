@@ -1,0 +1,6 @@
+/video
+/.next
+/node_modules
+.env*
+*.log
+*.tsbuildinfo

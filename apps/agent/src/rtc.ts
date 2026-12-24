@@ -132,9 +132,12 @@ export class PictureBuilder {
 }
 
 /** H.264 in, JPEG out: always 1280×720 (black bars when the phone is upright), as the webcam shows it. */
-class Decoder {
+export class Decoder {
   #p: ChildProcess;
   #buf: Buffer = Buffer.alloc(0);
+  /** Pictures given and not drawn yet, and when the last one came out. */
+  #waiting = 0;
+  #outAt = 0;
   closed = false;
 
   constructor(onJpeg: (jpeg: Buffer) => void, onExit: () => void) {
@@ -153,6 +156,8 @@ class Decoder {
     this.#p.stdout!.on("data", (d: Buffer) => {
       this.#buf = this.#buf.length ? Buffer.concat([this.#buf, d]) : d;
       for (let end; (end = this.#buf.indexOf("\xff\xd9", 0, "latin1")) !== -1; ) {
+        this.#waiting = Math.max(0, this.#waiting - 1);
+        this.#outAt = Date.now();
         onJpeg(Buffer.from(this.#buf.subarray(0, end + 2)));
         this.#buf = this.#buf.subarray(end + 2);
       }
@@ -165,11 +170,20 @@ class Decoder {
     this.#p.on("error", gone);
     this.#p.on("exit", gone);
   }
+  /**
+   * More than a quarter of a second waits to be drawn (ffmpeg starting, busy PC): whoever feeds it must
+   * skip to a new complete picture, or the delay would stay until the end.
+   */
   get behind(): boolean {
-    return this.#p.stdin!.writableLength > 3_000_000;
+    // Silent although it had started: what was counted never comes out (damaged pictures).
+    if (this.#outAt && Date.now() - this.#outAt > 1000) this.#waiting = 0;
+    return this.#waiting > 8;
   }
   write(data: Buffer): void {
-    if (!this.closed) this.#p.stdin!.write(Buffer.concat([data, END]));
+    if (this.closed) return;
+    if (!this.#waiting && this.#outAt) this.#outAt = Date.now();
+    this.#waiting++;
+    this.#p.stdin!.write(Buffer.concat([data, END]));
   }
   close(): void {
     this.closed = true;
@@ -177,16 +191,27 @@ class Decoder {
   }
 }
 
+/** Whether a picture is complete by itself: it carries its settings (SPS) or a full image (IDR). */
+export function isKeyPicture(data: Buffer): boolean {
+  for (let i = data.indexOf("\0\0\x01", 0, "latin1"), n = 0; i !== -1 && n < 6; i = data.indexOf("\0\0\x01", i + 3, "latin1"), n++) {
+    const type = data[i + 3] & 31;
+    if (type === 7 || type === 5) return true;
+    if (type === 1) return false;
+  }
+  return false;
+}
+
 export type CameraLink = { close: () => void };
 
 /** Answers a phone's offer. `onEnd` is called once, when the link is over for good. */
-export async function answerCamera(sdp: string, onJpeg: (jpeg: Buffer) => void, onEnd: () => void): Promise<{ sdp: string; link: CameraLink }> {
+export async function answerCamera(sdp: string, onJpeg: (jpeg: Buffer) => void, onEnd: () => void, away = false): Promise<{ sdp: string; link: CameraLink }> {
   // Loaded only when a phone films: it would weigh on the memory otherwise.
   const { RTCPeerConnection: Peer, useH264, useNACK, usePLI, useTWCC, useREMB, useTransportWideCC, useAbsSendTime } = await import("werift");
   const own = lanAddresses();
   const pc: RTCPeerConnection = new Peer({
-    // Same Wi-Fi only: no outside server is asked, so it also works without Internet.
-    iceServers: [],
+    // On the same Wi-Fi no outside server is asked, so it also works without Internet. From outside
+    // home, both sides ask Cloudflare (which already carries the tunnel) how the Internet sees them.
+    iceServers: away ? [{ urls: "stun:stun.cloudflare.com:3478" }] : [],
     iceUseDefaultStunServer: false,
     iceUseIpv6: false,
     ...(own.length ? { iceInterfaceAddresses: { udp4: own[0] } } : {}),
@@ -197,6 +222,7 @@ export async function answerCamera(sdp: string, onJpeg: (jpeg: Buffer) => void, 
   let ended = false;
   let decoder: Decoder | null = null;
   let quiet: NodeJS.Timeout | null = null;
+  let drawn = false;
   const timers: NodeJS.Timeout[] = [];
   const end = () => {
     if (ended) return;
@@ -207,6 +233,14 @@ export async function answerCamera(sdp: string, onJpeg: (jpeg: Buffer) => void, 
     void pc.close().catch(() => {});
     onEnd();
   };
+
+  const open = (onExit: () => void) =>
+    new Decoder((jpeg) => {
+      drawn = true;
+      onJpeg(jpeg);
+    }, onExit);
+  // ffmpeg can take seconds to start on a busy PC: do it while the link is being made.
+  decoder = open(() => {});
 
   pc.onTrack.subscribe((track) => {
     let asked = 0;
@@ -221,7 +255,7 @@ export async function answerCamera(sdp: string, onJpeg: (jpeg: Buffer) => void, 
       last = Date.now();
       if (!decoder || decoder.closed) {
         if (!p.key) return askPicture();
-        decoder = new Decoder(onJpeg, askPicture);
+        decoder = open(askPicture);
       }
       if (decoder.behind) {
         builder.skip();
@@ -237,6 +271,8 @@ export async function answerCamera(sdp: string, onJpeg: (jpeg: Buffer) => void, 
   pc.connectionStateChange.subscribe((s) => {
     if (s === "failed" || s === "closed") return end();
     if (s === "disconnected") quiet ??= setTimeout(end, 8000); // a Wi-Fi hiccup may come back
+    // Linked from afar but nothing to show: give up, the phone then goes through the tunnel (cam.html).
+    if (s === "connected" && away) timers.push(setTimeout(() => !drawn && end(), 8000));
     if (s === "connected" && quiet) {
       clearTimeout(quiet);
       quiet = null;

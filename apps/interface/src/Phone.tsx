@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, CloudUpload, Download, FolderOpen, FolderPlus, Images, Play, RefreshCw, Smartphone, Trash2, X } from "lucide-react";
 import { api, formatDate, formatDuration, formatSize, phoneUrl, type Entry, type GalleryType, type PhoneAsset, type PhoneStatus } from "./api";
 import { href } from "./router";
-import { Button, Empty, IconButton, KindIcon, Spinner } from "./ui";
+import { Button, Crumbs, Empty, IconButton, KindIcon, SlideRow, Spinner } from "./ui";
 import { UPLOADED_EVENT, useUploads } from "./Uploads";
 import { phoneSource, Viewer } from "./Viewer";
 import { ConfirmDialog, downloadAll, ItemMenu, menuIcons, RenameDialog, SelectBox } from "./Actions";
@@ -32,17 +32,17 @@ const isApple = (s: PhoneStatus) => /iphone|ipad/i.test(`${s.model ?? ""} ${s.na
 function Disconnected() {
   return (
     <Empty icon={<Smartphone className="size-6" />} title="Téléphone non connecté">
-      <p>Ouvre l'app Dualo sur ton téléphone, sur le même Wi-Fi que ce PC. Le PC voit ta galerie tant que l'app reste ouverte à l'écran.</p>
+      <p>Ouvre l'app Dualo sur ton téléphone, sur le même Wi-Fi que ce PC ou par Internet (Réglages › Accès hors domicile). Le PC voit ta galerie tant que l'app reste ouverte à l'écran.</p>
       <a href="#/pair" className="mt-4 inline-block text-brand">Connecter un téléphone</a>
     </Empty>
   );
 }
 
-function Header({ title, children }: { title: string; children?: React.ReactNode }) {
+function Header({ title, children }: { title: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div>
       <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
-        <p className="display hidden flex-1 truncate py-1 text-3xl md:block">{title}</p>
+        {typeof title === "string" ? <p className="display hidden flex-1 truncate py-1 text-3xl md:block">{title}</p> : title}
         <div className="flex flex-1 items-center justify-end gap-1 md:flex-none">{children}</div>
       </div>
     </div>
@@ -374,7 +374,17 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
 
   return (
     <div className="flex min-h-full flex-col">
-      <Header title={["Documents", ...crumbs].join("  ›  ")}>
+      <Header
+        title={
+          <Crumbs
+            items={[
+              { label: "Fichiers", to: "#/files" },
+              { label: "Documents", to: href({ name: "phonefiles", path: "" }) },
+              ...crumbs.map((c, i) => ({ label: c, to: href({ name: "phonefiles", path: crumbs.slice(0, i + 1).join("/") }) })),
+            ]}
+          />
+        }
+      >
         <SendToPhone />
         <IconButton label="Nouveau dossier" onClick={() => setCreating(true)}>
           <FolderPlus className="size-4.5" />
@@ -391,7 +401,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
           </p>
         )}
         <div className="mb-4 flex items-center gap-2">
-          <div className="-mx-1 -my-1 min-w-0 flex-1 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+          <SlideRow>
             {all && all.length > 0 && (
               <Segmented
                 label="Type de fichier"
@@ -401,7 +411,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
                 options={KIND_FILTERS.filter((f) => f.value === "all" || (counts[f.value] ?? 0) > 0).map((f) => ({ ...f, count: counts[f.value] }))}
               />
             )}
-          </div>
+          </SlideRow>
           <SortMenu value={sort} onChange={setSort} />
         </div>
         {error ? (
@@ -417,18 +427,18 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
             <p>Envoie des fichiers depuis ce PC, ou importe-les sur le téléphone (app Dualo › Partager › Importer des fichiers).</p>
           </Empty>
         ) : (
-          <ul className="divide-y divide-line rounded-2xl border border-line bg-panel [&>li:first-child>div>a]:rounded-t-2xl [&>li:last-child>div>a]:rounded-b-2xl [&>li:first-child>div>button]:rounded-t-2xl [&>li:last-child>div>button]:rounded-b-2xl">
+          <ul className="divide-y divide-line rounded-2xl border border-line bg-panel">
             {entries.map((e) => (
-              <li key={e.path} className="group flex items-center gap-2 pr-3">
+              <li key={e.path} className="group relative flex items-center gap-2 pr-3 transition-colors first:rounded-t-[15px] last:rounded-b-[15px] hover:bg-brand/[0.07]">
                 <div className="min-w-0 flex-1">
                 {e.kind === "folder" ? (
-                  <a href={href({ name: "phonefiles", path: e.path })} className="flex items-center gap-3 px-4 py-3 hover:bg-hover">
+                  <a href={href({ name: "phonefiles", path: e.path })} className="flex items-center gap-3 px-4 py-3 after:absolute after:inset-0">
                     <KindIcon kind="folder" className="size-6" />
                     <span className="flex-1 truncate text-sm font-medium">{e.name}</span>
                     <ChevronRight className="size-4 text-faint" />
                   </a>
                 ) : (
-                  <button onClick={() => setViewing(files.indexOf(e))} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover">
+                  <button onClick={() => setViewing(files.indexOf(e))} className="flex w-full items-center gap-3 px-4 py-3 text-left after:absolute after:inset-0">
                     <KindIcon kind={e.kind} className="size-6" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{e.name}</span>
@@ -438,7 +448,7 @@ export function PhoneFiles({ status, path }: { status: PhoneStatus; path: string
                 )}
                 </div>
                 <ItemMenu
-                  className="sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+                  className="z-10 has-[[role=menu]]:z-30 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
                   items={[
                     { label: "Renommer", icon: menuIcons.rename, onSelect: () => setRenaming(e) },
                     ...(e.kind === "folder" ? [] : [{ label: "Télécharger", icon: menuIcons.download, onSelect: () => downloadAll([phoneUrl.raw(e.path, true)]) }]),

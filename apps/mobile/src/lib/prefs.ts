@@ -12,8 +12,10 @@ type Prefs = {
   autoClip: boolean;
   /** The PC's Internet address (Cloudflare tunnel), used when the home Wi-Fi can't reach it. */
   remoteUrl: string;
+  /** The addresses the PC last had on its networks. */
+  hosts: string[];
 };
-let prefs: Prefs = { saveToGallery: true, backup: false, backupSince: 0, backupVideos: true, autoClip: true, remoteUrl: "" };
+let prefs: Prefs = { saveToGallery: true, backup: false, backupSince: 0, backupVideos: true, autoClip: true, remoteUrl: "", hosts: [] };
 const listeners = new Set<() => void>();
 
 export const loadPrefs = SecureStore.getItemAsync(KEY)

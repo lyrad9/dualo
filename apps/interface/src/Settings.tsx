@@ -90,7 +90,7 @@ export function Settings({ onRootsChanged }: { onRootsChanged: () => void }) {
           </div>
           <div className="flex-1">
             <p className="text-sm font-medium">Piloter ce PC depuis le téléphone</p>
-            <p className="text-xs text-muted-foreground">Un téléphone connecté voit l'écran et contrôle la souris et le clavier. Une bulle prévient sur le PC.</p>
+            <p className="text-xs text-muted-foreground">Désactivé tant que tu ne le demandes pas. Une fois activé, tes appareils connectés voient l'écran et contrôlent la souris et le clavier.</p>
           </div>
           <Switch checked={s.remoteControl} onCheckedChange={async (v) => {
               const r = await api.setRemote(v);

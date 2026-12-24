@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { setPrefs } from "../lib/prefs";
 import { parsePairing, useSession } from "../lib/session";
 import { brand } from "../lib/theme";
 import { Button } from "../lib/ui";
@@ -24,18 +25,22 @@ export default function Pair() {
   const [host, setHost] = useState(params.host ?? "");
   const [code, setCode] = useState("");
   const busy = useRef(false);
+  // An Internet address (Accès hors domicile): the password chosen on the PC, and nobody to click there.
+  const away = /\.trycloudflare\.com/i.test(host);
+  const [password, setPassword] = useState("");
 
   const start = async (h: string, c: string) => {
     if (busy.current) return;
     busy.current = true;
     setError(null);
     setPhase("waiting");
-    const base = `http://${h.trim()}`;
+    const remote = /([a-z0-9-]+\.trycloudflare\.com)/i.exec(h)?.[1];
+    const base = remote ? `https://${remote}` : `http://${h.trim()}`;
     try {
       const res = await fetch(`${base}/api/pair/claim`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: c, ...describeDevice(), client: await clientId() }),
+        body: JSON.stringify({ ...(remote ? { password: c } : { code: c }), ...describeDevice(), client: await clientId() }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Erreur ${res.status}`);
@@ -43,7 +48,12 @@ export default function Pair() {
         const w = await fetch(`${base}/api/pair/wait?id=${encodeURIComponent(data.request)}`).then((r) => r.json());
         if (w.status === "pending") continue;
         if (w.status === "approved" && w.token) {
-          await save({ host: h.trim(), token: w.token });
+          if (remote) {
+            const me = await fetch(`${base}/api/me?t=${encodeURIComponent(w.token)}`).then((r) => r.json());
+            const hosts: string[] = me.hosts ?? [];
+            await setPrefs({ remoteUrl: base, hosts });
+            await save({ host: hosts[0] ?? "127.0.0.1:4747", token: w.token });
+          } else await save({ host: h.trim(), token: w.token });
           router.replace("/");
           return;
         }
@@ -58,7 +68,7 @@ export default function Pair() {
     } catch (e) {
       const msg = (e as Error).message;
       setPhase("manual");
-      setError(/Network request failed/i.test(msg) ? "PC injoignable : vérifie l'adresse et que tu es sur le même Wi-Fi." : msg);
+      setError(/Network request failed/i.test(msg) ? remote ? "Cette adresse ne répond pas. Vérifie-la dans Réglages › Accès hors domicile, sur le PC." : "Le PC ne répond pas à cette adresse. Pas sur le même Wi-Fi ? Tape son adresse hors domicile (https://….trycloudflare.com)." : msg);
     } finally {
       busy.current = false;
     }
@@ -76,8 +86,8 @@ export default function Pair() {
         {phase === "waiting" ? (
           <>
             <ActivityIndicator size="large" color={brand.aqua} />
-            <Text style={styles.big}>Confirme sur ton PC</Text>
-            <Text style={styles.hint}>Une fenêtre « Nouvel appareil » vient de s'ouvrir dans Dualo sur le PC. Clique sur « Autoriser ».</Text>
+            <Text style={styles.big}>{away ? "Connexion au PC" : "Confirme sur ton PC"}</Text>
+            <Text style={styles.hint}>{away ? "Par Internet, avec ton mot de passe." : "Une fenêtre « Nouvel appareil » vient de s'ouvrir dans Dualo sur le PC. Clique sur « Autoriser »."}</Text>
           </>
         ) : (
           <>
@@ -100,7 +110,7 @@ export default function Pair() {
               <Text style={styles.close}>Scanner</Text>
             </Pressable>
           </View>
-          <Text style={[styles.hint, { marginTop: 12 }]}>Les deux sont affichés sur le PC, dans « Connecter un appareil ».</Text>
+          <Text style={[styles.hint, { marginTop: 12 }]}>{away ? "Le mot de passe est celui choisi sur le PC, dans Réglages › Accès hors domicile." : "Les deux sont affichés sur le PC, dans « Connecter un appareil ». De loin : son adresse hors domicile."}</Text>
           <Text style={styles.label}>Adresse du PC</Text>
           <TextInput
             value={host}
@@ -112,7 +122,10 @@ export default function Pair() {
             keyboardType="numbers-and-punctuation"
             style={styles.input}
           />
-          <Text style={styles.label}>Code à 6 chiffres</Text>
+          <Text style={styles.label}>{away ? "Mot de passe hors domicile" : "Code à 6 chiffres"}</Text>
+          {away ? (
+            <TextInput value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} style={styles.input} />
+          ) : (
           <TextInput
             value={code}
             onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
@@ -122,10 +135,12 @@ export default function Pair() {
             textContentType="oneTimeCode"
             style={[styles.input, styles.code]}
           />
+          )}
           {error && <Text style={styles.error}>{error}</Text>}
           <Button
             title="Se connecter"
             onPress={() => {
+              if (away) return password ? void start(host, password) : setError("Tape le mot de passe.");
               if (!/^[\w.-]+:\d+$/.test(host.trim())) return setError("Adresse attendue : 192.168.1.20:4747");
               if (code.length !== 6) return setError("Le code fait 6 chiffres.");
               void start(host, code);

@@ -1,13 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import "../globals.css";
 import { fr } from "@/content/fr";
+import { pageMeta, SITE } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://dualo.lyrad.dev"),
-  title: fr.meta.title,
-  description: fr.meta.description,
-  alternates: { canonical: "/", languages: { fr: "/", en: "/en" } },
-  openGraph: { title: fr.meta.title, description: fr.meta.description, locale: "fr_FR", type: "website" },
+  metadataBase: new URL(SITE),
+  verification: { google: "k669SbbVakLR2FE_bNUFrVugp3JEZtirSoQLw-PLTAE" }, // Search Console : à garder
+  applicationName: "Dualo",
+  manifest: "/site.webmanifest",
+  icons: { apple: "/apple-touch-icon.png" },
+  ...pageMeta({ lang: "fr", ...fr.meta, fr: "/", en: "/en", og: "home" }),
 };
 
 export const viewport: Viewport = { themeColor: "#f6f7fb" };

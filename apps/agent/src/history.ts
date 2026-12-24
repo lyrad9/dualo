@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONFIG_DIR } from "./config.ts";
+import { lineOf } from "./devices.ts";
 import { kindOf } from "./files.ts";
 
 /**
@@ -59,6 +60,9 @@ export function record(t: Omit<Transfer, "id" | "at" | "kind"> & { at?: number }
   }
 }
 
+/** The same phone after a reinstall counts as one in the filter. */
+const lineId = (id: string) => lineOf(id)?.id ?? id;
+
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export function search(opts: { q?: string; dir?: string; device?: string; kind?: string; via?: string; before?: number; limit?: number }) {
@@ -71,7 +75,7 @@ export function search(opts: { q?: string; dir?: string; device?: string; kind?:
   for (let i = items.length - 1; i >= 0; i--) {
     const t = items[i];
     if (opts.dir && t.dir !== opts.dir) continue;
-    if (opts.device && t.device !== opts.device) continue;
+    if (opts.device && lineId(t.device) !== lineId(opts.device)) continue;
     if (opts.kind && opts.kind !== "all") {
       const k = ["archive", "code"].includes(t.kind) ? "other" : t.kind;
       if (k !== opts.kind) continue;
@@ -88,7 +92,10 @@ export function search(opts: { q?: string; dir?: string; device?: string; kind?:
   }
   // Devices that appear in the history (for the filter), newest first.
   const devices = new Map<string, string>();
-  for (let i = items.length - 1; i >= 0; i--) if (!devices.has(items[i].device)) devices.set(items[i].device, items[i].deviceName);
+  for (let i = items.length - 1; i >= 0; i--) {
+    const id = lineId(items[i].device);
+    if (!devices.has(id)) devices.set(id, lineOf(id)?.name ?? items[i].deviceName);
+  }
   return {
     items: matches,
     total,

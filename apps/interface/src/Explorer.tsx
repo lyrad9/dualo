@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronRight, CloudUpload, Download, FolderOpen, Trash2, FolderPlus, Play, RefreshCw, Search, X,
+  CloudUpload, Download, FolderOpen, Trash2, FolderPlus, Play, RefreshCw, Search, X,
 } from "lucide-react";
 import { api, fileUrl, formatDate, formatSize, thumbUrl, type Entry, type Listing } from "./api";
 import { Dialog } from "./Dialog";
 import { ConfirmDialog, downloadAll, ItemMenu, menuIcons, RenameDialog, SelectBox, type MenuItem } from "./Actions";
 import { go, href } from "./router";
-import { Button, Empty, IconButton, KindIcon, Spinner } from "./ui";
+import { Button, Crumbs, Empty, IconButton, KindIcon, SlideRow, Spinner } from "./ui";
 import { UPLOADED_EVENT, useUploads } from "./Uploads";
 import { pcSource, Viewer } from "./Viewer";
 
@@ -188,22 +188,13 @@ export function Explorer({ root, path }: { root: string; path: string }) {
       {/* header: no background, it scrolls away with the page */}
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
-          <nav className="hidden min-w-0 flex-1 items-center gap-1 text-xl md:flex" aria-label="Fil d'Ariane">
-            <a href={href({ name: "pc", root, path: "" })} className="shrink-0 rounded-lg px-1.5 py-1 font-semibold text-fg hover:bg-hover">
-              {data?.root.name ?? "…"}
-            </a>
-            {crumbs.map((c, i) => (
-              <span key={i} className="flex min-w-0 items-center gap-1">
-                <ChevronRight className="size-4 shrink-0 text-faint" />
-                <a
-                  href={href({ name: "pc", root, path: crumbs.slice(0, i + 1).join("/") })}
-                  className={`truncate rounded-lg px-1.5 py-1 hover:bg-hover ${i === crumbs.length - 1 ? "font-semibold text-fg" : "text-muted-foreground"}`}
-                >
-                  {c}
-                </a>
-              </span>
-            ))}
-          </nav>
+          <Crumbs
+            items={[
+              { label: "Fichiers", to: "#/files" },
+              { label: data?.root.name ?? "…", to: href({ name: "pc", root, path: "" }) },
+              ...crumbs.map((c, i) => ({ label: c, to: href({ name: "pc", root, path: crumbs.slice(0, i + 1).join("/") }) })),
+            ]}
+          />
           <div className="flex flex-1 items-center justify-end gap-1 md:flex-none">
             <Button variant="primary" icon={<CloudUpload className="size-4" />} onClick={() => fileInput.current?.click()}>
               <span className="hidden sm:inline">Envoyer ici</span>
@@ -249,7 +240,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2 px-4 pb-3 sm:px-6">
-          <div className="-mx-1 -my-1 min-w-0 flex-1 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+          <SlideRow>
             {data && data.entries.length > 0 && (
               <Segmented
                 label="Type de fichier"
@@ -259,7 +250,7 @@ export function Explorer({ root, path }: { root: string; path: string }) {
                 options={KIND_FILTERS.filter((f) => f.value === "all" || (counts[f.value] ?? 0) > 0).map((f) => ({ ...f, count: counts[f.value] }))}
               />
             )}
-          </div>
+          </SlideRow>
         </div>
       </div>
 
@@ -453,9 +444,9 @@ export function GridItem({ entry, root, onOpen, selected, selecting, onToggle, m
 
 export function ListRow({ entry: e, root, onOpen, selected, selecting, onToggle, menu }: ItemProps) {
   return (
-    <li className={`group grid grid-cols-[auto_1fr_auto] items-center gap-3 px-2 sm:grid-cols-[auto_1fr_160px_110px_44px] sm:gap-4 sm:px-4 ${selected ? "bg-selected" : ""}`}>
-      <SelectBox checked={selected} onToggle={onToggle} visible={selecting} />
-      <button onClick={selecting ? onToggle : onOpen} className="flex min-w-0 items-center gap-3 rounded-lg py-2 text-left">
+    <li className={`group relative grid transition-colors last:rounded-b-[15px] hover:bg-brand/[0.07] max-sm:first:rounded-t-[15px] grid-cols-[auto_1fr_auto] items-center gap-3 px-2 sm:grid-cols-[auto_1fr_160px_110px_44px] sm:gap-4 sm:px-4 ${selected ? "bg-selected" : ""}`}>
+      <span className="relative z-10 flex"><SelectBox checked={selected} onToggle={onToggle} visible={selecting} /></span>
+      <button onClick={selecting ? onToggle : onOpen} className="flex min-w-0 items-center gap-3 rounded-lg py-2 text-left after:absolute after:inset-0">
         <Thumb entry={e} root={root} className="size-10 shrink-0 rounded-lg" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{e.name}</span>
@@ -466,7 +457,7 @@ export function ListRow({ entry: e, root, onOpen, selected, selecting, onToggle,
       </button>
       <span className="hidden text-sm text-muted-foreground sm:block">{formatDate(e.mtime)}</span>
       <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">{e.kind === "folder" ? "—" : formatSize(e.size)}</span>
-      {selecting ? <span /> : <ItemMenu items={menu} className="justify-self-end sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100" />}
+      {selecting ? <span /> : <ItemMenu items={menu} className="z-10 justify-self-end has-[[role=menu]]:z-30 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100" />}
     </li>
   );
 }

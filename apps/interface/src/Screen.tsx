@@ -180,7 +180,7 @@ export function Screen({ onExit }: { onExit: () => void }) {
             {closed ? (
               <>
                 <p className="max-w-md text-white/80">
-                  {closed === "refused" ? "Le PC refuse l'affichage. Active « Piloter ce PC depuis le téléphone » dans les réglages de Dualo sur le PC." : "La connexion avec le PC s'est interrompue."}
+                  {closed === "refused" ? "Le PC ne montre pas son écran. Sur le PC, ouvre Dualo, puis Réglages, et active « Piloter ce PC depuis le téléphone »." : "La connexion avec le PC s'est interrompue."}
                 </p>
                 <button className={`${btn} bg-primary`} onClick={() => setRetry((r) => r + 1)}>Réessayer</button>
               </>

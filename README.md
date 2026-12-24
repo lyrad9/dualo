@@ -87,7 +87,7 @@ Pas de compte à créer, pas de serveur au milieu, pas d'abonnement. Les deux ap
 | **macOS** 13.5 et plus (puce Apple ou Intel) | À compiler depuis les sources | En préparation |
 | **Linux** (deb, rpm, AppImage) | À compiler depuis les sources | En préparation |
 | **App Android** | Google Play | Bientôt |
-| **Version web** (fichiers seulement) | Sans rien installer | Bientôt |
+| **Version web** (fichiers seulement) | Sans rien installer | [dualo.lyrad.dev/web](https://dualo.lyrad.dev/web) |
 
 > [!NOTE]
 > Sur macOS et Linux, la webcam, le second écran, l'écran de l'iPhone (AirPlay) et les notifications du système n'existent pas encore. Sous Linux, le pilotage demande une session X11 (pas Wayland). Sur Mac, il faut autoriser Dualo dans Réglages Système › Confidentialité et sécurité.

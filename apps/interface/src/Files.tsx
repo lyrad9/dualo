@@ -31,7 +31,7 @@ export function FilesPage({ local, name, roots, phone, inApp }: { local: boolean
               <PcFolder key={r.id} root={r} />
             ))}
             {local && (
-              <a href="#/settings" className="mt-[9%] flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-muted-foreground ring-2 ring-fg/15 ring-inset hover:text-fg hover:ring-fg/30">
+              <a href="#/settings" className="mt-[9%] flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-muted-foreground border-2 border-dashed border-fg/25 transition-colors hover:border-brand hover:bg-brand/[0.05] hover:text-brand">
                 <Plus className="size-6" /> Partager un dossier
               </a>
             )}
@@ -54,7 +54,7 @@ const GRID = "grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 sm:
 
 function Folder({ to, title, hint, shots, tone = "" }: { to: string; title: string; hint?: string; shots: string[]; tone?: string }) {
   return (
-    <a href={to} className={`folder ${tone}`}>
+    <a href={to} className={`folder ${tone} ${shots.length === 1 ? "single" : ""}`}>
       <span className="back" />
       {shots.slice(0, 2).map((s) => (
         <img key={s} src={s} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />

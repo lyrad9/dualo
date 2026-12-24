@@ -12,16 +12,32 @@
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
         background: var(--bg); color: var(--fg); font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
       }
-      svg { width: 72px; height: 72px; animation: pulse 1.6s ease-in-out infinite; }
+      /* The logo is drawn in one stroke: up the bracket, then round the D. If the start takes longer,
+         the stroke leaves the way it came and is drawn again. */
+      svg { width: 96px; height: 96px; }
+      mask path { fill: none; stroke: #fff; stroke-width: 46; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
+      .a { animation: draw-a 3.2s infinite; }
+      .b { animation: draw-b 3.2s infinite; }
       p { margin: 0; color: var(--muted); font-size: 14px; }
-      @keyframes pulse { 50% { transform: scale(0.92); opacity: 0.75; } }
-      @media (prefers-reduced-motion: reduce) { svg { animation: none; } }
+      @keyframes draw-a {
+        0% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.7, 0.6); }
+        17%, 72% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(0.5, 0, 0.7, 0.6); }
+        84%, 100% { stroke-dashoffset: -1; }
+      }
+      @keyframes draw-b {
+        0%, 15% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(0.25, 0.4, 0.2, 1); }
+        42%, 82% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(0.35, 0.3, 0.3, 1); }
+        97%, 100% { stroke-dashoffset: -1; }
+      }
+      @media (prefers-reduced-motion: reduce) { mask path { animation: none; stroke-dashoffset: 0; } }
     </style>
   </head>
   <body>
     <svg viewBox="0 0 256 256" aria-hidden="true">
-      <path fill="#14D9C4" d="M101 36 H57 C44.9 36 35 45.9 35 58 V198 C35 210.1 44.9 220 57 220 H101 L69 188 V68 Z" />
-      <path fill="#2E5BFF" d="M125 36 H129 A92 92 0 0 1 129 220 H125 L93 188 H129 A58 60 0 0 0 129 68 H93 Z" />
+      <mask id="ma" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><path class="a" pathLength="1" d="M104 204 H60 Q52 204 52 196 V60 Q52 52 60 52 H104" /></mask>
+      <mask id="mb" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><path class="b" pathLength="1" d="M91 52 H129 A76 76 0 0 1 129 204 H91" /></mask>
+      <path mask="url(#ma)" fill="#14D9C4" d="M101 36 H57 C44.9 36 35 45.9 35 58 V198 C35 210.1 44.9 220 57 220 H101 L69 188 V68 Z" />
+      <path mask="url(#mb)" fill="#2E5BFF" d="M125 36 H129 A92 92 0 0 1 129 220 H125 L93 188 H129 A58 60 0 0 0 129 68 H93 Z" />
     </svg>
     <p id="msg">Démarrage de Dualo…</p>
     <script>
@@ -29,10 +45,12 @@
       const base = `http://localhost:${window.DUALO_PORT ?? 4747}/`;
       const target = base + location.hash;
       let tries = 0;
+      // Leave once the logo is fully drawn, never in the middle of the stroke.
+      const DRAWN = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1450;
       async function wait() {
         try {
           await fetch(base + "api/status", { mode: "no-cors", cache: "no-store" });
-          location.replace(target);
+          setTimeout(() => location.replace(target), Math.max(0, DRAWN - performance.now()));
         } catch {
           if (++tries === 40) document.getElementById("msg").textContent = "Dualo met du temps à démarrer… (port 4747 occupé ?)";
           setTimeout(wait, 400);

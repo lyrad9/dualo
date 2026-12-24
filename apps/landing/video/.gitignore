@@ -1,0 +1,9 @@
+chk/
+renders/
+review/
+planche.sh
+*-apercu.html
+branchement.txt
+tmp/
+finales.sh
+rendu-leger.mjs

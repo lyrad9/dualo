@@ -1,12 +1,8 @@
-import type { Metadata } from "next";
 import { DownloadPage } from "@/components/DownloadPage";
 import { fr } from "@/content/fr";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: fr.dl.meta.title,
-  description: fr.dl.meta.description,
-  alternates: { canonical: "/telecharger", languages: { fr: "/telecharger", en: "/en/download" } },
-};
+export const metadata = pageMeta({ lang: "fr", ...fr.dl.meta, fr: "/telecharger", en: "/en/download", og: "download" });
 
 export default function Page() {
   return <DownloadPage d={fr} />;

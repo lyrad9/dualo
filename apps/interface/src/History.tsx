@@ -5,7 +5,7 @@ import { api, formatSize, type HistoryPage, type Transfer } from "./api";
 import { ConfirmDialog } from "./Actions";
 import { words } from "./os";
 import { KIND_FILTERS, Segmented, type KindFilter } from "./controls";
-import { Button, Empty, IconButton, KindIcon, Spinner } from "./ui";
+import { Button, Empty, IconButton, KindIcon, SlideRow, Spinner } from "./ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Dir = "all" | "to-phone" | "to-pc";
@@ -125,9 +125,9 @@ export function HistoryPage({ local }: { local: boolean }) {
             { value: "to-pc", label: "Vers le PC" },
           ]}
         />
-        <div className="-mx-1 -my-1 min-w-0 flex-1 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+        <SlideRow>
           <Segmented label="Type de fichier" value={kind} onChange={setKind} className="flex-nowrap" options={KIND_FILTERS.filter((f) => f.value !== "folder").map((f) => (f.value === "all" ? { ...f, label: "Tous les types" } : f))} />
-        </div>
+        </SlideRow>
       </div>
 
       {!page ? (

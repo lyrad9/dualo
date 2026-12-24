@@ -185,7 +185,7 @@ export default function Share() {
           <Badge tone={tone}>{state === "connected" ? "Connecté" : state === "offline" ? "Hors ligne" : state === "connecting" ? "Connexion…" : "En pause"}</Badge>
           <View style={{ marginTop: 12 }}>
             <CardTitle
-              description={state === "offline" && error ? error : `PC : ${away ? "par Internet (hors domicile)" : pairing.host.split(":")[0]}${served ? ` · ${served} envoi${served > 1 ? "s" : ""}` : ""}`}
+              description={state === "offline" && error ? error : `PC : ${away ? "par Internet (hors domicile)" : bridge.origin().replace(/^\w+:\/\/|:\d+$/g, "")}${served ? ` · ${served} envoi${served > 1 ? "s" : ""}` : ""}`}
             >
               {LABEL[state]}
             </CardTitle>

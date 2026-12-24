@@ -5,7 +5,7 @@ import { IN_APP, NATIVE_TABS, toApp } from "./host";
 import { BatteryBadge } from "./BatteryBadge";
 import { CameraSend, WebcamView } from "./Camera";
 import { ClipboardPage } from "./Clipboard";
-import { Devices, PairRequests } from "./Devices";
+import { Devices, PairRequests, PilotRequest } from "./Devices";
 import { Dock } from "./Dock";
 import { Explorer } from "./Explorer";
 import { FaceToFace } from "./FaceToFace";
@@ -101,8 +101,8 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
   const current = phones.find((p) => p.deviceId === picked) ?? [...phones].sort((a, b) => a.connectedAt - b.connectedAt)[0];
   setPhoneDevice(phones.length > 1 && current ? current.deviceId : null);
   const shown: PhoneStatus = current ? { ...phone, name: current.name, model: current.model, deviceId: current.deviceId, battery: current.battery } : phone;
-  if (route.name === "join") return <Join initialCode={route.code} />;
-  if (!status.authorized || route.name === "unpaired") return <Join />;
+  if (route.name === "join") return <Join initialCode={route.code} away={status.away} />;
+  if (!status.authorized || route.name === "unpaired") return <Join away={status.away} />;
   if (status.local && (route.name === "remote" || route.name === "screen")) {
     return (
       <Center>
@@ -213,6 +213,18 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
     page = <FaceToFace phone={shown} />;
   }
 
+  // On the PC's wide window: the page this one was opened from (folders have their own path).
+  const ABOVE: Partial<Record<Route["name"], { label: string; to: Route }>> = {
+    devices: { label: "Réglages", to: { name: "settings" } },
+    history: { label: "Fichiers", to: { name: "files" } },
+    clipboard: { label: "Commandes", to: { name: "actions" } },
+    player: { label: "Commandes", to: { name: "actions" } },
+    pair: { label: "Accueil", to: { name: "home" } },
+    iphone: { label: "Accueil", to: { name: "home" } },
+    phone: { label: "Fichiers", to: { name: "files" } },
+  };
+  const above = status.local ? ABOVE[route.name] : undefined;
+
   return (
     <UploadProvider>
       <div className={`flex h-full flex-col ${status.local ? "is-pc" : "is-phone"}`}>
@@ -229,12 +241,20 @@ function Shell({ status, roots, loadRoots }: { status: Status; roots: Root[] | n
           <>
             {status.local && <TopBar phone={shown} phones={phones} onPick={setPicked} home={route.name === "home"} />}
             {!(status.local && route.name === "home") && <PhoneBar title={title} back={back} local={status.local} unread={feed.unread} />}
-            <main className={`min-h-0 flex-1 overflow-y-auto pb-dock scrollbar-thin ${status.local && route.name === "home" ? "lg:overflow-visible" : ""}`}>{page}</main>
+            <main className={`min-h-0 flex-1 overflow-y-auto pb-dock scrollbar-thin ${status.local && route.name === "home" ? "lg:overflow-visible" : ""}`}>
+              {above && (
+                <a href={href(above.to)} className="mt-2 ml-4 hidden w-fit items-center gap-1 rounded-full py-1.5 pr-3.5 pl-2 text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-brand/10 hover:text-brand md:inline-flex">
+                  <ChevronLeft className="size-5" aria-hidden="true" /> {above.label}
+                </a>
+              )}
+              {page}
+            </main>
           </>
         )}
         {(status.local || !NATIVE_TABS) && <Dock route={route} local={status.local} phone={shown} unread={feed.unread} />}
       </div>
       {status.local && <PairRequests />}
+      {status.local && <PilotRequest />}
       {status.local && route.name !== "settings" && <UpdateNotice />}
     </UploadProvider>
   );

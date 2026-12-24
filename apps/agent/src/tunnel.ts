@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { setTunnelPort } from "./auth.ts";
+import { lanAddresses } from "./auth.ts";
 import { loadConfig, saveConfig } from "./config.ts";
+import { hasAwayPassword } from "./devices.ts";
 import { notify } from "./notify.ts";
 import { broadcast, onPhoneChange } from "./phone.ts";
 import { bundled, onPath } from "./platform.ts";
@@ -30,7 +32,7 @@ let retry: NodeJS.Timeout | null = null;
 let failures = 0;
 
 export function tunnelStatus() {
-  return { enabled: loadConfig().remoteAccess === true, state, url, detail, available: existsSync(BINARY) };
+  return { enabled: loadConfig().remoteAccess === true, state, url, detail, available: existsSync(BINARY), password: hasAwayPassword() };
 }
 
 /** The Internet address, for phones (empty when off). */
@@ -54,6 +56,10 @@ function openGate(main: Server): void {
 
 let mainServer: Server | null = null;
 
+/** Every address this PC can be reached at: the phones try them all. */
+export const lanHosts = () => lanAddresses().map((ip) => `${ip}:${loadConfig().port}`);
+const tellPhones = () => broadcast({ type: "tunnel", url: tunnelUrl(), hosts: lanHosts() });
+
 export function startTunnel(main: Server): void {
   mainServer = main;
   if (loadConfig().remoteAccess !== true || proc) return;
@@ -72,7 +78,7 @@ export function startTunnel(main: Server): void {
   });
   proc = child;
   const onOut = (d: Buffer) => {
-    const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i.exec(d.toString());
+    const m = /https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/i.exec(d.toString());
     if (m && m[0] !== url) {
       url = m[0];
       state = "on";
@@ -81,7 +87,7 @@ export function startTunnel(main: Server): void {
       cfg.remoteUrl = url;
       saveConfig(cfg);
       // Connected phones learn the new address right away.
-      broadcast({ type: "tunnel", url });
+      tellPhones();
       notify({ to: "pc", kind: "info", title: "Accès hors domicile actif", body: url });
     }
     if (/failed to request quick Tunnel|error="?dial/i.test(d.toString()) && state !== "on") detail = "Cloudflare ne répond pas (connexion Internet ?).";
@@ -133,6 +139,4 @@ export function setRemoteAccess(on: boolean): void {
 }
 
 // A phone that (re)connects gets the current address too.
-onPhoneChange(() => {
-  if (state === "on" && url) broadcast({ type: "tunnel", url });
-});
+onPhoneChange(tellPhones);

@@ -163,6 +163,12 @@ const GLYPHS: Record<string, ReactNode> = {
       <circle cx="12" cy="19.3" r="1.8" />
     </>
   ),
+  key: (
+    <>
+      <path fillRule="evenodd" d="M8 6.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zm0 3.4a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2z" />
+      <path d="M12.5 10.6H22v2.9h-1.6v2.7h-2.8v-2.7h-5.1z" />
+    </>
+  ),
   lock: (
     <>
       <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" {...S} strokeWidth={2.6} />

@@ -72,7 +72,10 @@ function describe(): { name: string; model: string; kind: DeviceKind; os: string
 type Phase = "code" | "waiting" | "approved" | "refused" | "error";
 
 /** Pairing from a browser: code from the PC screen → approval on the PC → logged in. */
-export function Join({ initialCode = "" }: { initialCode?: string }) {
+export function Join({ initialCode = "", away }: { initialCode?: string; away?: { password: boolean } }) {
+  // Outside home, the password chosen on the PC replaces the code and the click there.
+  const [byPassword, setByPassword] = useState(!!away?.password && !initialCode);
+  const [password, setPassword] = useState("");
   const [code, setCode] = useState(initialCode);
   const [phase, setPhase] = useState<Phase>("code");
   const [error, setError] = useState<string | null>(null);
@@ -82,8 +85,10 @@ export function Join({ initialCode = "" }: { initialCode?: string }) {
     setError(null);
     const who = describe();
     try {
-      const { request } = await api.claim(c, who.name, who.model, who.kind, clientId(), who.os);
-      setPhase("waiting");
+      const { request } = byPassword
+        ? await api.claimAway(c, who.name, who.model, who.kind, clientId(), who.os)
+        : await api.claim(c, who.name, who.model, who.kind, clientId(), who.os);
+      if (!byPassword) setPhase("waiting");
       for (;;) {
         const r = await api.waitPair(request);
         if (r.status === "pending") continue;
@@ -139,15 +144,29 @@ export function Join({ initialCode = "" }: { initialCode?: string }) {
         <>
           <h1 className="mt-6 text-2xl font-semibold tracking-tight">Connecte cet appareil</h1>
           <p className="mt-2 max-w-sm text-muted-foreground">
-            Sur ton PC, ouvre Dualo puis « Connecter un appareil » : scanne le QR code, ou tape ici le code à 6 chiffres.
+            {byPassword
+              ? "Tape le mot de passe hors domicile choisi sur ton PC. Rien à confirmer là-bas."
+              : "Sur ton PC, ouvre Dualo puis « Connecter un appareil » : scanne le QR code, ou tape ici le code à 6 chiffres."}
           </p>
           <form
             className="mt-8 flex w-full max-w-xs flex-col gap-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (code.length === 6) void start(code);
+              if (byPassword ? password : code.length === 6) void start(byPassword ? password : code);
             }}
           >
+            {byPassword ? (
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                aria-label="Mot de passe hors domicile"
+                placeholder="Mot de passe"
+                className="h-14 rounded-2xl border border-line bg-panel px-4 text-center outline-none focus:border-brand"
+                style={{ fontSize: 18 }}
+              />
+            ) : (
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -158,11 +177,22 @@ export function Join({ initialCode = "" }: { initialCode?: string }) {
               className="h-14 rounded-2xl border border-line bg-panel text-center font-mono text-3xl tracking-[0.4em] outline-none focus:border-brand"
               style={{ fontSize: 28 }}
             />
+            )}
             {error && <p className="text-sm text-red-500">{error}</p>}
-            <Button type="submit" variant="primary" disabled={code.length !== 6} className="h-11">Se connecter</Button>
+            <Button type="submit" variant="primary" disabled={byPassword ? !password : code.length !== 6} className="h-11">Se connecter</Button>
           </form>
+          {away?.password && (
+            <button className="mt-4 text-sm font-medium text-brand" onClick={() => (setByPassword(!byPassword), setError(null))}>
+              {byPassword ? "Utiliser le code du PC" : "Utiliser le mot de passe"}
+            </button>
+          )}
+          {away && !away.password && (
+            <p className="mt-5 max-w-xs text-sm text-muted-foreground">
+              Loin de ton PC ? Il faut d'abord y choisir un mot de passe : Réglages › Accès hors domicile.
+            </p>
+          )}
           <p className="mt-6 flex max-w-xs items-center gap-2 text-xs text-faint">
-            <ShieldCheck className="size-4 shrink-0" /> Le PC te demandera de confirmer : personne ne peut s'appairer sans ton accord.
+            <ShieldCheck className="size-4 shrink-0" /> {byPassword ? "Une seule fois sur cet appareil. Le PC te prévient de chaque nouvel appareil." : "Le PC te demandera de confirmer : personne ne peut s'appairer sans ton accord."}
           </p>
         </>
       )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   ChevronDown, ChevronLeft, Hand, Keyboard, KeyboardOff, Maximize2, Mic, Monitor, MonitorSmartphone, MousePointer2, Settings2, X, ZoomOut,
 } from "lucide-react";
+import { api } from "./api";
 import { BellLink } from "./App";
 import { toApp } from "./host";
 import { Dialog } from "./Dialog";
@@ -436,6 +437,28 @@ export function Remote({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retry, codec, awake, unavailable]);
+
+  // Refused: usually because nobody switched it on at the PC. As soon as someone does, the screen arrives.
+  const [off, setOff] = useState(false);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (conn === "live") {
+      setOff(false);
+      setAsked(false);
+    }
+    if (conn !== "refused" || !awake) return;
+    const look = () =>
+      api
+        .remoteStatus()
+        .then((s) => {
+          setOff(!s.enabled);
+          if (s.enabled && off) setRetry((n) => n + 1);
+        })
+        .catch(() => {});
+    if (!off) look();
+    const t = setInterval(look, 2500);
+    return () => clearInterval(t);
+  }, [conn, awake, off]);
 
   // Dropped (Wi-Fi, PC asleep): try again quietly.
   useEffect(() => {
@@ -963,12 +986,20 @@ export function Remote({
                   {!split && <MonitorSmartphone className="size-10 text-aqua" />}
                   <p className="max-w-sm text-[15px] leading-snug text-balance">
                     {unavailable ??
-                      (conn === "refused"
+                      (off
+                        ? asked
+                          ? `Demande envoyée. Accepte-la sur ${name}, l'écran arrivera tout seul.`
+                          : `Le pilotage est désactivé sur ${name}. C'est à toi de l'activer, depuis le PC.`
+                        : conn === "refused"
                         ? "Le PC ne laisse pas voir son écran. Sur le PC, ouvre Dualo, puis Réglages, et active « Piloter ce PC »."
                         : "Le PC ne répond plus. Dualo réessaie tout seul.")}
                   </p>
                   <div className="flex gap-2">
-                    <button onClick={() => (unavailable ? location.reload() : setRetry((n) => n + 1))} className="h-11 rounded-xl bg-brand px-4 text-[15px] font-semibold">Réessayer</button>
+                    {off && !unavailable ? (
+                      !asked && <button onClick={() => api.askRemote().then(() => setAsked(true)).catch(() => {})} className="h-11 rounded-xl bg-brand px-4 text-[15px] font-semibold">Demander au PC</button>
+                    ) : (
+                      <button onClick={() => (unavailable ? location.reload() : setRetry((n) => n + 1))} className="h-11 rounded-xl bg-brand px-4 text-[15px] font-semibold">Réessayer</button>
+                    )}
                     {layout === "full" && <button onClick={exit} className="h-11 rounded-xl bg-white/15 px-4 text-[15px] font-semibold">Fermer</button>}
                   </div>
                 </>

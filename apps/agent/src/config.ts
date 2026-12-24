@@ -28,14 +28,18 @@ export type Config = {
   devices?: Device[];
   roots: Root[];
   deviceName: string;
-  /** Allow paired iPhones to see and control this PC's screen. */
+  /** Allow paired phones to see and control this PC's screen (off until the user switches it on). */
   remoteControl?: boolean;
+  /** The user made that choice themself. Older versions switched it on without asking: off again until they decide. */
+  remoteChosen?: boolean;
   /** Names given to this PC's screens, by Windows device name (\\.\DISPLAY1…). */
   screenNames?: Record<string, string>;
   /** Quick commands added by the user (the built-in ones are not stored). */
   actions?: { id: string; label: string; kind: "ring" | "lock" | "sleep" | "shutdown" | "restart" | "logoff" | "open" | "command"; value?: string; confirm?: boolean }[];
   /** Access from outside home through a Cloudflare tunnel (off until switched on in the settings). */
   remoteAccess?: boolean;
+  /** Password that links a phone through the tunnel without a click on the PC (scrypt; the password itself is never stored). */
+  awayPassword?: { salt: string; hash: string };
   /** Last tunnel address (it changes each time the tunnel starts). */
   remoteUrl?: string;
   /** Start with Windows (the installed app re-registers itself at each launch unless this is false). */
@@ -112,10 +116,12 @@ export function loadConfig(): Config {
     ...(cfg.devices ? { devices: cfg.devices } : {}),
     roots: cfg.roots ?? defaultRoots(),
     deviceName: cfg.deviceName || process.env.COMPUTERNAME || hostname().replace(/\.(local|lan|home)$/i, "") || "Mon PC",
-    remoteControl: cfg.remoteControl ?? true,
+    remoteControl: cfg.remoteChosen === true && cfg.remoteControl === true,
+    ...(cfg.remoteChosen ? { remoteChosen: true } : {}),
     clipboard: cfg.clipboard ?? true,
     ...(cfg.autostart === false ? { autostart: false } : {}),
     ...(cfg.remoteAccess ? { remoteAccess: true } : {}),
+    ...(cfg.awayPassword?.hash ? { awayPassword: cfg.awayPassword } : {}),
     ...(cfg.actions?.length ? { actions: cfg.actions } : {}),
     ...(cfg.remoteUrl ? { remoteUrl: cfg.remoteUrl } : {}),
     ...(cfg.screenNames ? { screenNames: cfg.screenNames } : {}),
@@ -126,7 +132,11 @@ export function loadConfig(): Config {
   filePort = current.port;
   // DUALO_PORT is a per-run override (tests, second instance): never written to config.json.
   if (Number(process.env.DUALO_PORT)) current.port = Number(process.env.DUALO_PORT);
-  saveConfig(current);
+  try {
+    saveConfig(current);
+  } catch (e) {
+    console.error(`[réglages] ${(e as Error).message}`); // disk full: start anyway
+  }
   return current;
 }
 

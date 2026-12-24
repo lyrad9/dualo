@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Dict } from "@/content/types";
-import { LINUX_URL, MAC_URL, PLAY_URL, WEB_URL, WINDOWS_URL } from "@/lib/links";
+import { LINUX_URL, MAC_URL, PLAY_URL, WINDOWS_URL, webUrl } from "@/lib/links";
 import { Nav } from "./Nav";
 import { Footer } from "./Footer";
 import { AppleIcon, LinuxIcon, PlayIcon, Roll, WindowsIcon } from "./Download";
@@ -38,7 +38,7 @@ export function DownloadPage({ d }: { d: Dict }) {
   const t = d.dl;
   return (
     <>
-      <Nav d={d} />
+      <Nav d={{ ...d, nav: { ...d.nav, otherHref: d.lang === "fr" ? "/en/download" : "/telecharger" } }} />
       <main className="relative overflow-hidden bg-canvas px-4 pb-28 pt-36 sm:pt-44">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[900px] bg-[url(/bg/hero.webp)] bg-cover bg-bottom opacity-80" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[linear-gradient(180deg,#f6f7fb_35%,transparent)]" />
@@ -78,15 +78,13 @@ export function DownloadPage({ d }: { d: Dict }) {
               <h2 className="text-[26px] font-semibold tracking-[-0.02em]">{t.webTitle}</h2>
               <p className="mt-2 text-[16px] leading-relaxed text-white/70">{t.webLead}</p>
             </div>
-            {WEB_URL ? <a href={WEB_URL} rel="noopener" className="btn-secondary !text-brand mt-6 inline-flex h-14 shrink-0 items-center gap-3 rounded-[16px] px-6 text-[16px] font-semibold sm:mt-0">
+            <a href={webUrl(d.lang)} className="btn-secondary !text-brand mt-6 inline-flex h-14 shrink-0 items-center gap-3 rounded-[16px] px-6 text-[16px] font-semibold sm:mt-0">
               <svg viewBox="0 0 24 24" className="size-[19px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="9.2" />
                 <path d="M2.8 12h18.4M12 2.8c2.6 2.7 3.9 5.7 3.9 9.2s-1.3 6.5-3.9 9.2c-2.6-2.7-3.9-5.7-3.9-9.2S9.4 5.5 12 2.8z" />
               </svg>
               <Roll>{t.webCta}</Roll>
-            </a> : (
-              <span className="mt-6 inline-flex h-14 shrink-0 items-center rounded-[16px] border-[3px] border-dashed border-white/25 px-7 text-[16px] font-semibold text-white/80 sm:mt-0">{t.soon}</span>
-            )}
+            </a>
           </div>
 
           {/* Web ou app */}

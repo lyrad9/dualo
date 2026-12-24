@@ -4,7 +4,7 @@ import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { deviceOf, isAuthorized } from "./auth.ts";
 import { notify } from "./notify.ts";
-import { answerCamera, type CameraLink } from "./rtc.ts";
+import { answerCamera, Decoder, isKeyPicture, type CameraLink } from "./rtc.ts";
 
 /**
  * Phone camera → PC. The phone films (public/cam.html, in the app or in its browser) and sends the
@@ -12,8 +12,10 @@ import { answerCamera, type CameraLink } from "./rtc.ts";
  * (/ws/camera?role=view) shows the pictures, and the "Dualo" virtual webcam (Teams, Meet, Zoom)
  * asks for the latest one (GET /api/camera/frame).
  *
- * Pages opened before this version still send JPEG pictures over /ws/camera?role=send.
- * Messages: text {t:"info", w, h, facing, device} from the sender; binary = one JPEG frame.
+ * From outside home, when no direct way exists (4G…), it sends its video through the tunnel
+ * instead, over /ws/camera?role=send: H.264 pictures (or JPEG when the browser cannot compress video).
+ * Each one is acknowledged ({t:"ack", n}), so the phone sees the delay grow and sends less at once.
+ * Messages: text {t:"info", w, h, facing, device} from the sender; binary = one picture.
  */
 
 type Peer = { ws: WebSocket; role: "send" | "view" };
@@ -42,7 +44,7 @@ function gotFrame(jpeg: Buffer): void {
 let linkedBefore = { device: "", at: 0 };
 
 /** A phone offers its camera: answer it. One camera at a time, the newest replaces the previous one. */
-export async function startCamera(sdp: string, device: string, facing: string): Promise<{ sdp: string; id: string }> {
+export async function startCamera(sdp: string, device: string, facing: string, away = false): Promise<{ sdp: string; id: string }> {
   const id = randomUUID();
   const { sdp: answer, link: made } = await answerCamera(
     sdp,
@@ -53,6 +55,7 @@ export async function startCamera(sdp: string, device: string, facing: string): 
       linkedBefore = { device, at: Date.now() };
       toViewers(JSON.stringify({ t: "stopped" }));
     },
+    away,
   );
   sender?.ws.close(4000, "Une autre caméra a pris le relais");
   const before = link;
@@ -92,16 +95,45 @@ wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
     if (sender) sender.ws.close(4000, "Une autre caméra a pris le relais");
     link?.close();
     sender = peer;
-    notify({ to: "pc", kind: "device", title: `Caméra de ${name} connectée`, body: "Elle s'affiche dans Dualo › Caméra du téléphone.", link: "#/webcam" });
+    notify({ to: "pc", kind: "device", title: `Caméra de ${name} connectée`, body: "Elle s'affiche dans Dualo › Webcam.", link: "#/webcam" });
   } else {
     if (info) ws.send(JSON.stringify({ t: "info", ...info }));
     if (lastFrame && Date.now() - lastAt < 3000) ws.send(lastFrame, { binary: true });
   }
 
+  // ffmpeg can take seconds to start on a busy PC: do it while the phone gets ready.
+  const open = () => new Decoder((jpeg) => peer === sender && gotFrame(jpeg), () => {});
+  let decoder: Decoder | null = role === "send" ? open() : null;
+  let taken = 0;
+  let waitKey = true;
+  let asked = 0;
   ws.on("message", (data, isBinary) => {
     if (peer !== sender) return;
     if (isBinary) {
-      gotFrame(data as Buffer);
+      const picture = data as Buffer;
+      ws.send(JSON.stringify({ t: "ack", n: ++taken }));
+      if (picture[0] === 0xff) {
+        // JPEG: nothing to decode.
+        decoder?.close();
+        decoder = null;
+        return gotFrame(picture);
+      }
+      if (!decoder || decoder.closed) {
+        decoder = open();
+        waitKey = true;
+      }
+      const behind = decoder.behind;
+      // Late, or just started: only a complete picture can be drawn next.
+      if (behind || (waitKey && !isKeyPicture(picture))) {
+        waitKey = true;
+        if (!behind && Date.now() - asked > 500) {
+          asked = Date.now();
+          ws.send('{"t":"key"}');
+        }
+        return;
+      }
+      waitKey = false;
+      decoder.write(picture);
       return;
     }
     try {
@@ -114,7 +146,9 @@ wss.on("connection", (ws: WebSocket, req: IncomingMessage) => {
       /* ignore */
     }
   });
+  ws.on("error", () => ws.terminate()); // damaged data closes this link, not Dualo
   ws.on("close", () => {
+    decoder?.close();
     peers.delete(peer);
     if (sender === peer) {
       sender = null;

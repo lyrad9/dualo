@@ -124,7 +124,7 @@ export function VideoPlayer({ src, title }: { src: string; title: string }) {
 
 /** Doigt posé sur un écran tactile. */
 export function Finger({ size = "w-[16cqw]" }: { size?: string }) {
-  return <span className={`block aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/30 ring-2 ring-white/80 backdrop-blur-[2px] ${size}`} />;
+  return <span className={`block aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full bg-[rgb(70_80_110/0.45)] shadow-[0_2px_10px_rgb(11_16_32/0.4)] ring-2 ring-white/90 ${size}`} />;
 }
 
 /** Point rouge du pointeur laser. */

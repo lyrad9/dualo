@@ -8,7 +8,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { deviceOf } from "./auth.ts";
 import { CACHE_DIR, type Device } from "./config.ts";
-import { listDevices, onDevicesChange, onRevoke, updateDeviceInfo } from "./devices.ts";
+import { listDevices, onDevicesChange, onlineCheck, onRevoke, updateDeviceInfo } from "./devices.ts";
 import { notify as noteOut, onNote } from "./notify.ts";
 import { HttpError } from "./http.ts";
 import { mimeOf } from "./files.ts";
@@ -83,6 +83,7 @@ export function onPhoneGone(fn: (deviceId: string) => void): void {
 export function isPhoneOnline(deviceId: string): boolean {
   return conns.has(deviceId);
 }
+onlineCheck(isPhoneOnline);
 export function onPhoneChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -341,13 +342,17 @@ export async function pullToCache(src: string): Promise<string> {
   if (existsSync(file) && (await stat(file)).size === s.size) return file;
   const tmp = `${file}.part`;
   const out = createWriteStream(tmp);
+  let broken: Error | null = null;
+  out.on("error", (e) => (broken = e)); // disk full
   try {
     for (let pos = 0; pos < s.size; ) {
+      if (broken) throw broken;
       const buf = await ask<Buffer>("read", { src, start: pos, length: Math.min(CHUNK, s.size - pos) }, 60_000);
       if (!buf.length) throw new HttpError(502, "Lecture interrompue");
       pos += buf.length;
-      if (!out.write(buf)) await new Promise((r) => out.once("drain", r));
+      if (!out.write(buf)) await new Promise((r) => (out.once("drain", r), out.once("close", r)));
     }
+    if (broken) throw broken;
     await new Promise<void>((r, j) => out.end((e?: Error | null) => (e ? j(e) : r())));
     await rename(tmp, file);
     return file;
