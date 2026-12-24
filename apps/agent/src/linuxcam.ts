@@ -117,7 +117,8 @@ if ! modinfo v4l2loopback >/dev/null 2>&1; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update || true
     apt-get install -y "linux-headers-$(uname -r)" || true
-    apt-get install -y v4l2loopback-dkms
+    # Ubuntu's version does not follow every kernel: a package left half installed would block apt.
+    apt-get install -y v4l2loopback-dkms || { apt-get purge -y v4l2loopback-dkms || true; exit 12; }
   elif command -v dnf >/dev/null; then dnf install -y v4l2loopback
   elif command -v pacman >/dev/null; then pacman -S --noconfirm --needed v4l2loopback-dkms
   elif command -v zypper >/dev/null; then zypper --non-interactive install v4l2loopback-kmp-default
@@ -131,7 +132,7 @@ modprobe v4l2loopback || exit 14
 
 const WHY: Record<number, string> = {
   11: "Dualo ne connaît pas l'installateur de ton Linux : installe le paquet v4l2loopback, puis réessaie.",
-  12: "Le module v4l2loopback n'a pas pu être préparé pour ton noyau Linux : il manque sans doute les en-têtes du noyau (linux-headers).",
+  12: "Le module v4l2loopback n'a pas pu être préparé pour ton noyau Linux : la version de ta distribution ne suit pas ce noyau, ou il manque ses en-têtes (linux-headers).",
   13: "Une autre caméra virtuelle (OBS, par exemple) utilise déjà v4l2loopback : Dualo n'y touche pas.",
   14: "Linux refuse de charger v4l2loopback. Si le démarrage sécurisé (Secure Boot) est actif, il faut d'abord approuver sa clé au redémarrage.",
   126: "Autorisation refusée.",

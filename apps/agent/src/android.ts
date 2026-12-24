@@ -21,7 +21,7 @@ const ON_PHONE = "/data/local/tmp/dualo-screen.jar";
 type Tools = { adb: string; server: string; own: boolean };
 let tools: Tools | null = null;
 function findTools(): Tools | null {
-  const dirs = [process.env.DUALO_SCRCPY, join(COMPONENTS_DIR, "scrcpy"), join(AGENT_DIR, "..", "desktop", "src-tauri", "scrcpy")].filter((x): x is string => !!x);
+  const dirs = [process.env.DUALO_SCRCPY, join(COMPONENTS_DIR, "scrcpy"), join(AGENT_DIR, "..", "scrcpy"), join(AGENT_DIR, "..", "desktop", "src-tauri", "scrcpy")].filter((x): x is string => !!x);
   const dir = dirs.find((d) => existsSync(join(d, "scrcpy-server")));
   if (!dir) return null;
   // Two different versions of adb keep stopping each other: a developer's own one comes first.
