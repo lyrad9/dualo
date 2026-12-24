@@ -4,11 +4,12 @@ import { toast } from "sonner";
 import { AndroidGuide } from "./AndroidGuide";
 import { api } from "./api";
 import { Segmented } from "./controls";
+import { pcOs } from "./os";
 import { PhoneFrame, phoneStyle } from "./PhoneFrame";
 import { watchPhone } from "./phoneStream";
 import { Spinner } from "./ui";
 
-type Status = { installed: boolean; running: boolean; streaming: boolean; width: number; height: number; recording: boolean; device?: { name: string; model: string } | null };
+type Status = { installed: boolean; missing?: boolean; running: boolean; streaming: boolean; width: number; height: number; recording: boolean; device?: { name: string; model: string } | null };
 
 /** The phone's screen on the PC (iPhone: AirPlay, Android: scrcpy): its state, its picture (drawn in `canvas`) and what to do with it. */
 export function useAirplay(local: boolean, enabled = true) {
@@ -170,7 +171,7 @@ export function IphoneScreen({ local }: { local: boolean }) {
                     ]}
                   />
                 )}
-                {kind === "android" && local ? <AndroidGuide /> : <IphoneGuide installed={status?.installed !== false} />}
+                {kind === "android" && local ? <AndroidGuide /> : <IphoneGuide installed={status?.installed !== false} missing={!!status?.missing} />}
               </>
             )}
           </div>
@@ -196,7 +197,15 @@ function Tool({ label, icon, className = "", ...rest }: { label: string; icon: R
   );
 }
 
-function IphoneGuide({ installed }: { installed: boolean }) {
+function IphoneGuide({ installed, missing }: { installed: boolean; missing: boolean }) {
+  if (missing) {
+    return (
+      <p className="text-muted-foreground">
+        Il manque des paquets GStreamer à ton Linux. Sur Ubuntu ou Debian : <code className="select-all">sudo apt install gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav</code>, puis relance Dualo.
+      </p>
+    );
+  }
+  if (!installed && pcOs() !== "windows") return <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) est absent de cette installation.</p>;
   return !installed ? (
     <p className="text-muted-foreground">Le récepteur AirPlay (UxPlay) n'est pas installé : ajoute-le dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.</p>
   ) : (
@@ -209,7 +218,9 @@ function IphoneGuide({ installed }: { installed: boolean }) {
         <li>3. Touche <b>Recopie de l'écran</b>, puis <b>Dualo</b>.</li>
       </ol>
       <p className="text-xs text-muted-foreground">
-        Si « Dualo » n'apparaît pas : sur l'accueil de Dualo (sur ce PC), touche « Autoriser » dans l'encart du pare-feu.
+        {pcOs() === "windows"
+          ? "Si « Dualo » n'apparaît pas : sur l'accueil de Dualo (sur ce PC), touche « Autoriser » dans l'encart du pare-feu."
+          : "Si « Dualo » n'apparaît pas : vérifie que le pare-feu de cet ordinateur laisse passer Dualo sur le réseau local."}
       </p>
     </>
   );

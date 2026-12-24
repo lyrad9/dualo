@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CACHE_DIR } from "./config.ts";
-import { features } from "./platform.ts";
+import { installLinuxcam, linuxcamStatus, startLinuxcam, stopLinuxcam } from "./linuxcam.ts";
+import { features, IS_LINUX } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 
 /**
@@ -45,11 +46,13 @@ function registered(): boolean {
 }
 
 export function webcamStatus() {
+  if (IS_LINUX) return linuxcamStatus();
   return { available: features.webcam && existsSync(RUNNER), installed: features.webcam && registered(), state, detail };
 }
 
 /** Start the camera (if installed) and keep it running. */
 export function startWebcam(): void {
+  if (IS_LINUX) return void startLinuxcam();
   if (runner || !features.webcam || !existsSync(RUNNER) || !registered()) return;
   state = "starting";
   const child = spawn(RUNNER, [], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
@@ -75,6 +78,7 @@ export function startWebcam(): void {
 }
 
 export function stopWebcam(): void {
+  if (IS_LINUX) return stopLinuxcam();
   if (retry) clearTimeout(retry);
   retry = null;
   state = "off";
@@ -108,6 +112,7 @@ Get-ChildItem -LiteralPath '${dst}' -Filter 'DualoWebcam*.dll' | Remove-Item -Fo
 
 /** One Windows confirmation, from the Camera page. */
 export function installWebcam(): Promise<ReturnType<typeof webcamStatus>> {
+  if (IS_LINUX) return installLinuxcam();
   if (!features.webcam) return Promise.resolve(webcamStatus());
   const log = join(CACHE_DIR, "webcam-install.log").replace(/'/g, "''");
   const inner = `try {

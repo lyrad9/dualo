@@ -3,13 +3,13 @@ import { createSocket, type Socket } from "node:dgram";
 import { createWriteStream, existsSync, mkdirSync, renameSync, type WriteStream } from "node:fs";
 import { rm } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { isAuthorized } from "./auth.ts";
 import { CACHE_DIR, FOLDERS } from "./config.ts";
-import { COMPONENTS_DIR, FFMPEG, features, onPath } from "./platform.ts";
+import { bundled, COMPONENTS_DIR, FFMPEG, features, IS_WIN, onPath } from "./platform.ts";
 import { AGENT_DIR } from "./system.ts";
 import { FlvWriter, nalUnits } from "./flv.ts";
 import { notify } from "./notify.ts";
@@ -30,15 +30,15 @@ const RTP_PORT = Number(process.env.DUALO_RTP_PORT) || 5600;
  * Where UxPlay is: installed by the user's choice (components.ts), shipped with the installed app (<app>\\uxplay), next to the sources while
  * developing (desktop\\src-tauri\\uxplay), or an MSYS2 build. DUALO_UXPLAY overrides.
  */
-const UXPLAY_PLACES = [
+const UXPLAY_PLACES = (IS_WIN ? [
   process.env.DUALO_UXPLAY,
   join(COMPONENTS_DIR, "uxplay", "bin", "uxplay.exe"),
   join(AGENT_DIR, "..", "uxplay", "bin", "uxplay.exe"),
   join(AGENT_DIR, "..", "desktop", "src-tauri", "uxplay", "bin", "uxplay.exe"),
   "D:\\msys64\\ucrt64\\bin\\uxplay.exe",
   "C:\\msys64\\ucrt64\\bin\\uxplay.exe",
-].filter((x): x is string => !!x);
-const findReceiver = () => UXPLAY_PLACES.find((p) => existsSync(p)) ?? onPath("uxplay") ?? UXPLAY_PLACES[0];
+] : [process.env.DUALO_UXPLAY, bundled(join("uxplay", "bin"), "uxplay")]).filter((x): x is string => !!x);
+const findReceiver = () => UXPLAY_PLACES.find((p) => existsSync(p)) ?? onPath("uxplay") ?? UXPLAY_PLACES[0] ?? "uxplay";
 export let RECEIVER = findReceiver();
 /** Look again, after UxPlay was installed or removed; it may start at once. */
 export function refreshReceiver(): void {
@@ -51,12 +51,12 @@ export function refreshReceiver(): void {
 function receiverEnv(): NodeJS.ProcessEnv {
   const bin = dirname(RECEIVER);
   const root = dirname(bin);
-  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin};${process.env.PATH ?? ""}` };
+  const env: NodeJS.ProcessEnv = { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` };
   const plugins = join(root, "lib", "gstreamer-1.0");
   if (existsSync(plugins) && !/msys64/i.test(root)) {
     env.GST_PLUGIN_SYSTEM_PATH_1_0 = plugins;
     env.GST_PLUGIN_PATH_1_0 = plugins;
-    env.GST_PLUGIN_SCANNER_1_0 = join(root, "libexec", "gstreamer-1.0", "gst-plugin-scanner.exe");
+    env.GST_PLUGIN_SCANNER_1_0 = join(root, "libexec", "gstreamer-1.0", IS_WIN ? "gst-plugin-scanner.exe" : "gst-plugin-scanner");
     env.GST_REGISTRY_1_0 = join(CACHE_DIR, "gstreamer-registry.bin");
   }
   return env;
@@ -152,12 +152,15 @@ function onReceiverLine(line: string): void {
     lost = false;
   } else if (/raop_rtp_mirror->running is no longer true/.test(line)) endMirroring();
   else if (/client may be offline/.test(line)) lost = true;
+  else if (/Required gstreamer plugin|cannot open shared object file/i.test(line)) missing = true;
 }
 
 export function airplayStatus() {
   return {
     installed: features.airplay && existsSync(RECEIVER),
     running: receiverRunning,
+    /** Linux: the system lacks a part of GStreamer. */
+    missing,
     streaming: other ? lastKey !== null : iphoneLive(),
     width,
     height,
@@ -171,6 +174,7 @@ export function airplayStatus() {
 
 let receiver: ChildProcess | null = null;
 let receiverRunning = false;
+let missing = false;
 let stopping = false;
 let lastStart = 0;
 
@@ -180,6 +184,7 @@ export function ensureReceiver(): void {
   // Don't hammer it if it keeps exiting (firewall, port taken…): at most once every 20 s.
   if (Date.now() - lastStart < 20_000) return;
   lastStart = Date.now();
+  missing = false;
   const bin = dirname(RECEIVER);
   const logFile = join(CACHE_DIR, "uxplay.log");
   try {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { MonitorSmartphone } from "lucide-react";
 import { api, type AndroidStatus } from "./api";
 import { Segmented } from "./controls";
+import { pcOs } from "./os";
 import { Button, Spinner } from "./ui";
 
 /** Shows an Android phone's screen: one button once the phone accepts this PC, the steps before that. */
@@ -22,7 +23,7 @@ export function AndroidGuide() {
   if (!s.installed) {
     return (
       <p className="text-muted-foreground">
-        La recopie Android n'est pas installée : ajoute-la dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.
+        {pcOs() === "windows" ? <>La recopie Android n'est pas installée : ajoute-la dans <a className="text-brand underline" href="#/settings">Réglages › Composants</a>.</> : "Le programme de recopie Android est absent de cette installation."}
       </p>
     );
   }

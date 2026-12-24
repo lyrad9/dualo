@@ -2,7 +2,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { loadConfig, saveConfig } from "./config.ts";
+import { linuxApps, startLinuxNotify } from "./linuxnotify.ts";
 import { notify } from "./notify.ts";
+import { IS_LINUX, IS_WIN } from "./platform.ts";
 
 /**
  * Windows notifications → iPhone. Windows keeps every toast in a SQLite database
@@ -78,6 +80,7 @@ export type WinApp = { id: string; name: string; count: number; enabled: boolean
 
 /** Apps that have sent notifications on this PC, for the settings page. */
 export function winApps(): WinApp[] {
+  if (IS_LINUX) return linuxApps();
   const d = open();
   if (!d) return [];
   const enabled = loadConfig().winNotify?.apps ?? {};
@@ -130,4 +133,5 @@ function poll(): void {
   }
 }
 
-setInterval(poll, 3000).unref();
+if (IS_WIN) setInterval(poll, 3000).unref();
+if (IS_LINUX) startLinuxNotify();
