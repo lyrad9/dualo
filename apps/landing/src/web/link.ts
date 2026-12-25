@@ -185,6 +185,7 @@ export class Link {
           this.set({ phase: "connecting", ask: "", peer: g.name });
           const linked = await this.offer(run, code, g.id, g.n);
           if (run !== this.run) return;
+          if (linked === null) continue; // sa page a été rechargée : on répond tout de suite à sa nouvelle demande
           if (!linked) this.set({ phase: "failed" });
         }
         since = Date.now();
@@ -206,7 +207,8 @@ export class Link {
     while (run === this.run && Date.now() < end && pc.connectionState !== "failed") {
       if (this.state.phase === "on") return true;
       if (!set) {
-        const r = await relay<{ answer: { n: string; sdp: string } | null }>({ op: "wait", code, token: this.token, id });
+        const r = await relay<{ guest: { n: string } | null; answer: { n: string; sdp: string } | null }>({ op: "wait", code, token: this.token, id });
+        if (r.data?.guest && r.data.guest.n !== n) return null;
         if (r.data?.answer?.n === n) {
           set = true;
           try { await pc.setRemoteDescription({ type: "answer", sdp: r.data.answer.sdp }); } catch { return false; }
