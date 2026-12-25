@@ -4,6 +4,7 @@
  * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu : les deux appareils doivent être sur le même réseau.
  */
 import { MAX_ENTRIES, pickFolder, sorted, type Dir, type Entry } from "./folders";
+import { thumbnail } from "./preview";
 
 export type Phase = "opening" | "waiting" | "expired" | "asking" | "joining" | "connecting" | "on" | "lost" | "refused" | "badcode" | "failed" | "offline";
 
@@ -23,6 +24,7 @@ export type Item = {
   saved?: boolean;
   q?: string; // la demande de l'autre appareil à laquelle cet envoi répond
   pull?: string; // le chemin demandé ici, dans un dossier partagé de l'autre appareil
+  view?: boolean; // demandé pour le regarder, pas pour l'enregistrer
 };
 
 export type Share = { id: string; name: string };
@@ -37,6 +39,8 @@ type Ctl =
   | { t: "ls"; q: string; path: string[] }
   | { t: "lsr"; q: string; list: Entry[]; end: boolean; ok: boolean }
   | { t: "pull"; q: string; path: string[] }
+  | { t: "peek"; q: string; path: string[] }
+  | { t: "pic"; q: string; url: string }
   | { t: "no"; q: string }
   | { t: "end"; id: string }
   | { t: "abort"; id: string }
@@ -100,7 +104,13 @@ export class Link {
   private guest = "";
   private era = 0; // change dès que les partages sont oubliés
   private lists = new Map<string, { got: Entry[]; done: (l: Entry[] | null) => void }>();
-  private pulls = new Map<string, string>(); // demande → chemin
+  private pulls = new Map<string, { key: string; view: boolean }>(); // demande → chemin
+
+  private pics = new Map<string, string>(); // chemin → aperçu déjà reçu
+  private looks = new Map<string, (url: string) => void>();
+  private queue: (() => void)[] = [];
+  private looking = 0;
+  private drawing: Promise<unknown> = Promise.resolve();
 
   constructor(private me: string) {}
 
@@ -271,6 +281,7 @@ export class Link {
     this.inbox = null;
     this.lists.forEach((l) => l.done(null));
     this.lists.clear();
+    this.looks.forEach((done) => done(""));
     try { dc?.close(); } catch {}
     try { pc?.close(); } catch {}
   }
@@ -320,6 +331,7 @@ export class Link {
     this.era++;
     this.dirs.clear();
     this.pulls.clear();
+    this.pics.clear();
     this.set({ mine: [], theirs: [], asks: {} });
   }
   private announce() { this.send({ t: "share", list: this.state.mine }); }
@@ -379,12 +391,47 @@ export class Link {
     });
   }
   /** Demande un fichier d'un dossier de l'autre appareil ; il arrive comme un envoi ordinaire. */
-  pull(path: string[]) {
+  pull(path: string[], view = false) {
     if (this.dc?.readyState !== "open") return;
     const q = hex(), key = JSON.stringify(path);
-    this.pulls.set(q, key);
+    this.pulls.set(q, { key, view });
     this.set({ asks: { ...this.state.asks, [key]: "wait" } });
     this.send({ t: "pull", q, path });
+  }
+  /** L'aperçu d'une image de l'autre appareil, ou "" s'il n'y en a pas. Trois demandes à la fois, la dernière image affichée d'abord. */
+  async peek(path: string[], wanted: () => boolean): Promise<string> {
+    const key = JSON.stringify(path), had = this.pics.get(key);
+    if (had !== undefined) return had;
+    if (this.looking >= 3) await new Promise<void>((go) => this.queue.push(go));
+    this.looking++;
+    try {
+      if (!wanted() || this.dc?.readyState !== "open") return "";
+      const q = hex(), era = this.era;
+      const url = await new Promise<string>((res) => {
+        const done = (u: string) => { clearTimeout(t); this.looks.delete(q); res(u); };
+        const t = setTimeout(() => done(""), 40_000);
+        this.looks.set(q, done);
+        this.send({ t: "peek", q, path });
+      });
+      if (url && era === this.era) this.pics.set(key, url);
+      return url;
+    } finally {
+      this.looking--;
+      this.queue.pop()?.();
+    }
+  }
+  private draw(q: string, path: unknown) {
+    const dc = this.dc;
+    // une image à la fois : une photo ouverte prend beaucoup de mémoire
+    this.drawing = this.drawing.then(async () => {
+      if (this.dc !== dc) return;
+      let url = "";
+      try {
+        const names = path as string[];
+        url = await thumbnail(await (await this.at(names.slice(0, -1))).file(names[names.length - 1]));
+      } catch {}
+      if (this.dc === dc) this.send({ t: "pic", q, url });
+    });
   }
   private answered(key: string, no = false) {
     const { [key]: _, ...asks } = this.state.asks;
@@ -523,6 +570,8 @@ export class Link {
     }
     if (m.t === "ls") return void this.reply(String(m.q), m.path);
     if (m.t === "pull") return void this.give(String(m.q), m.path);
+    if (m.t === "peek") return this.draw(String(m.q), m.path);
+    if (m.t === "pic") return this.looks.get(m.q)?.(/^data:image\/jpeg;base64,[\w+/=]{1,50000}$/.test(m.url) ? m.url : "");
     if (m.t === "lsr") {
       const l = this.lists.get(m.q);
       if (!l) return;
@@ -533,14 +582,16 @@ export class Link {
     if (m.t === "no") {
       const key = this.pulls.get(m.q);
       this.pulls.delete(m.q);
-      return key ? this.answered(key, true) : undefined;
+      return key ? this.answered(key.key, true) : undefined;
     }
     if (m.t === "file") {
       const size = Number(m.size), id = String(m.id);
       if (!Number.isFinite(size) || size < 0) return;
       const type = safeType(String(m.type));
       this.inbox = { id, size, type, got: 0, parts: [], loose: 0, shown: 0 };
-      const row: Item = { id, dir: "in", kind: "file", name: String(m.name).slice(0, 250), size, type, done: 0, state: "move", at: now, pull: m.q ? this.pulls.get(m.q) : undefined };
+      const row: Item = { id, dir: "in", kind: "file", name: String(m.name).slice(0, 250), size, type, done: 0, state: "move", at: now };
+      const mine = m.q ? this.pulls.get(m.q) : undefined;
+      if (mine) Object.assign(row, { pull: mine.key, view: mine.view });
       if (row.pull) this.answered(row.pull);
       return this.set({ items: [row, ...this.state.items.filter((i) => i.id !== id)] });
     }

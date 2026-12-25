@@ -240,6 +240,11 @@ details.faq[open]::details-content { block-size: auto; }
   transition: transform 250ms var(--ease-out-soft), background-color 150ms, border-color 150ms;
 }
 .web-drop.over { transform: scale(1.02); border-color: var(--color-brand); background: var(--color-brand-50); }
+.web-tile-box { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 16px; background: var(--color-sunken); box-shadow: 0 0 0 1px rgb(11 16 32 / 0.1); transition: box-shadow 150ms; }
+.web-tile { display: block; }
+.web-tile:hover .web-tile-box, .web-tile:focus-visible .web-tile-box { box-shadow: 0 0 0 3px var(--color-brand); }
+.web-tile:focus-visible { outline: none; }
+.web-get .web-act { height: 34px; padding: 0 10px; font-size: 13px; }
 .web-act { flex-shrink: 0; height: 40px; display: inline-flex; align-items: center; padding: 0 13px; border-radius: 11px; font-size: 14px; font-weight: 600; background: var(--color-sunken); }
 .web-act.strong { background: var(--color-brand); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .web-half-l, .web-half-r { animation: none; } }

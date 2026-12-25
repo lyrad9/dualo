@@ -8,6 +8,8 @@ import { Phone } from "@/components/devices";
 import { Icon3D } from "@/components/Icon3D";
 import { Folders } from "./SharedFolders";
 import { NetworkHelp } from "./NetworkHelp";
+import { ViewerDialog } from "./Viewer";
+import { kindOf } from "./preview";
 import { Link, MAX_TEXT, type Item, type State } from "./link";
 
 const CODE = /^[A-HJKMNP-Z2-9]{6}$/;
@@ -61,7 +63,7 @@ export function WebApp({ t }: { t: WebText }) {
   const linked = s.phase === "on" || s.phase === "lost";
 
   // ne pas perdre un transfert en cours ou un fichier reçu en fermant la page par erreur
-  const risky = s.items.some((i) => i.state === "move" || (i.dir === "in" && i.kind === "file" && i.state === "done" && !i.saved));
+  const risky = s.items.some((i) => i.state === "move" || (i.dir === "in" && i.kind === "file" && i.state === "done" && !i.saved && !i.view));
   useEffect(() => {
     if (!risky) return;
     const on = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -287,6 +289,7 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
   const [over, setOver] = useState(false);
   const files = useRef<HTMLInputElement>(null), media = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
+  const [open, setOpen] = useState("");
   const on = s.phase === "on";
 
   // déposer n'importe où dans la page, ou coller une image ou un fichier
@@ -304,13 +307,13 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => { if (e.target.files?.length) link.addFiles(e.target.files); e.target.value = ""; };
   const submit = () => { if (link.sendText(text)) setText(""); };
-  const ready = s.items.filter((i) => i.dir === "in" && i.kind === "file" && i.state === "done" && !i.saved);
+  const ready = s.items.filter((i) => i.dir === "in" && i.kind === "file" && i.state === "done" && !i.saved && !i.view);
 
   // un fichier demandé dans un dossier partagé s'enregistre dès son arrivée ; sur iPhone il faut toucher « Enregistrer »
   const kept = useRef(new Set<string>());
   useEffect(() => {
     if (isIos()) return;
-    for (const i of s.items) if (i.pull && i.state === "done" && !kept.current.has(i.id)) { kept.current.add(i.id); if (!i.saved) save(i, link); }
+    for (const i of s.items) if (i.pull && !i.view && i.state === "done" && !kept.current.has(i.id)) { kept.current.add(i.id); if (!i.saved) save(i, link); }
   }, [s.items, link]);
 
   const saveAll = async () => {
@@ -371,9 +374,10 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
           </div>
         ) : (
           <ul className="divide-y divide-line overflow-hidden rounded-[22px] bg-white shadow-[0_0_0_1px_rgb(11_16_32/0.05),0_24px_50px_-34px_rgb(11_16_32/0.4)]">
-            {s.items.map((i) => <Row key={i.id} t={t} i={i} link={link} />)}
+            {s.items.map((i) => <Row key={i.id} t={t} i={i} link={link} onOpen={() => setOpen(i.id)} />)}
           </ul>
         )}
+        <ViewerDialog t={t} i={s.items.find((i) => i.id === open)} onClose={() => setOpen("")} onSave={(i) => save(i, link)} />
         {ready.length > 0 && <p className="mt-4 text-[14px] text-muted">{t.keep}</p>}
       </section>
       </div>
@@ -381,7 +385,7 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
   );
 }
 
-function Row({ t, i, link }: { t: WebText; i: Item; link: Link }) {
+function Row({ t, i, link, onOpen }: { t: WebText; i: Item; link: Link; onOpen: () => void }) {
   const [copied, setCopied] = useState(false);
   const pct = i.size ? Math.min(100, Math.round((i.done / i.size) * 100)) : 0;
   const url = i.kind === "text" && /^https?:\/\/\S+$/.test(i.text!) ? i.text : null;
@@ -393,10 +397,11 @@ function Row({ t, i, link }: { t: WebText; i: Item; link: Link }) {
     : i.state === "stopped" ? t.stopped
     : i.state === "error" ? t.error
     : `${way} · ${weight(i.size, t)}`;
+  const seen = i.dir === "in" && i.kind === "file" && i.state === "done" && !!kindOf(i.name);
   const live = i.state === "wait" || i.state === "move";
   return (
     <li className="flex items-center gap-3.5 px-4 py-3.5">
-      <Thumb i={i} />
+      {seen ? <button type="button" aria-label={`${t.open} · ${i.name}`} onClick={onOpen} className="shrink-0 rounded-[11px] outline-offset-2 transition-transform hover:scale-105 focus-visible:outline-3 focus-visible:outline-brand"><Thumb i={i} /></button> : <Thumb i={i} />}
       <div className="min-w-0 flex-1">
         <p className={i.kind === "text" ? "line-clamp-3 whitespace-pre-wrap break-words text-[15px] leading-snug" : "truncate text-[15px] font-semibold"}>{i.kind === "text" ? i.text : i.name}</p>
         <p className={`mt-0.5 text-[13px] tabular-nums ${i.state === "error" ? "text-red-600" : "text-muted"}`}>{note}</p>
@@ -412,7 +417,7 @@ function Row({ t, i, link }: { t: WebText; i: Item; link: Link }) {
           <button type="button" className="web-act" onClick={() => navigator.clipboard.writeText(i.text!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }, () => {})}>{copied ? t.copied : t.copy}</button>
         </>
       )}
-      {i.dir === "in" && i.kind === "file" && i.state === "done" && <button type="button" className={`web-act ${i.saved ? "" : "strong"}`} onClick={() => save(i, link)}>{i.saved ? t.saved : t.save}</button>}
+      {i.dir === "in" && i.kind === "file" && i.state === "done" && <button type="button" className={`web-act ${i.saved || i.view ? "" : "strong"}`} onClick={() => save(i, link)}>{i.saved ? t.saved : t.save}</button>}
       {i.dir === "out" && (i.state === "stopped" || i.state === "error") && <button type="button" className="web-act" onClick={() => link.retry(i.id)}>{t.retry}</button>}
       <button type="button" aria-label={live ? t.stop : t.remove} title={live ? t.stop : t.remove} onClick={() => (live ? link.stop(i.id) : link.remove(i.id))} className="-mr-1.5 flex size-10 shrink-0 items-center justify-center rounded-[11px] text-faint transition-colors hover:bg-sunken hover:text-ink">
         <svg viewBox="0 0 12 12" className="size-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8" /></svg>
