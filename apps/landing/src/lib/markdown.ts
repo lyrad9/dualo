@@ -106,7 +106,7 @@ function comparison(lang: Lang, only?: "whatsapp" | "localsend"): string {
 
 function webApp(lang: Lang): string {
   const w = web[lang];
-  return page(lang, web[lang === "fr" ? "en" : "fr"].self, [`# ${flat(w.meta.title)}`, flat(w.meta.description), numbered([w.leadPc, w.askText, w.dropText.replace("{n}", lang === "fr" ? "l'autre appareil" : "the other device")]), flat(w.keep), flat(process.env.TURN_KEY_ID ? w.privacyRelay : w.privacy), `## ${flat(w.net.title)}`, flat(w.net.lead), ...([w.net.iphone, w.net.android, w.net.windows].flatMap((x) => [`### ${x.name}`, numbered([...x.steps, w.net.last])])), flat(w.net.note)]);
+  return page(lang, web[lang === "fr" ? "en" : "fr"].self, [`# ${flat(w.meta.title)}`, flat(w.meta.description), numbered([w.leadPc, w.askText, w.dropText.replace("{n}", lang === "fr" ? "l'autre appareil" : "the other device")]), flat(w.keep), flat(w.privacy), `## ${flat(w.net.title)}`, flat(w.net.lead), ...([w.net.iphone, w.net.android, w.net.windows].flatMap((x) => [`### ${x.name}`, numbered([...x.steps, w.net.last])])), flat(w.net.note)]);
 }
 
 const LANGS: Lang[] = ["fr", "en"];

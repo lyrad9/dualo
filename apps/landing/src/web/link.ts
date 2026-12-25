@@ -1,8 +1,7 @@
 /*
  * Liaison directe entre deux navigateurs (WebRTC), pour la version web de Dualo.
  * La page qui affiche le code est l'hôte ; celle qui le lit est l'invité. L'hôte doit accepter.
- * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu. Si les deux réseaux l'empêchent,
- * il passe par un relais (TURN) qui transporte les données chiffrées sans pouvoir les lire.
+ * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu : les deux appareils doivent être sur le même réseau.
  */
 export type Phase = "opening" | "waiting" | "expired" | "asking" | "joining" | "connecting" | "on" | "lost" | "refused" | "badcode" | "failed" | "offline";
 
@@ -56,12 +55,6 @@ async function relay<T>(body: Record<string, unknown>): Promise<{ status: number
   } catch {
     return { status: 0, data: null };
   }
-}
-
-/** Les serveurs qui aident les appareils à se joindre. Sans relais disponible, seulement celui qui leur donne leur adresse. */
-async function servers(who: Record<string, unknown>) {
-  const r = await relay<{ iceServers: RTCIceServer[] | null }>({ op: "ice", ...who });
-  return r.data?.iceServers ?? STUN;
 }
 
 /** Attend que le navigateur ait trouvé ses adresses, sans dépasser 2,5 s. */
@@ -172,9 +165,7 @@ export class Link {
   answerAsk(ok: boolean) { this.decide?.(ok); }
 
   private async offer(run: number, code: string, id: string, n: string) {
-    const ice = await servers({ code, token: this.token });
-    if (run !== this.run) return false;
-    const pc = this.fresh(ice);
+    const pc = this.fresh();
     this.wire(pc.createDataChannel("dualo", { ordered: true }), pc);
     await pc.setLocalDescription(await pc.createOffer());
     await gathered(pc);
@@ -219,9 +210,7 @@ export class Link {
       if (o?.refused) return this.set({ phase: "refused" });
       if (o?.sdp) {
         if (!again) this.set({ phase: "connecting" });
-        const ice = await servers({ code, id: this.id, n });
-        if (run !== this.run) return;
-        const pc = this.fresh(ice);
+        const pc = this.fresh();
         pc.ondatachannel = (e) => this.wire(e.channel, pc);
         try {
           await pc.setRemoteDescription({ type: "offer", sdp: o.sdp });
@@ -241,9 +230,9 @@ export class Link {
   }
 
   /* ------------------------------------------------ connexion */
-  private fresh(iceServers: RTCIceServer[]) {
+  private fresh() {
     this.drop();
-    const pc = new RTCPeerConnection({ iceServers });
+    const pc = new RTCPeerConnection({ iceServers: STUN });
     this.pc = pc;
     let timer: ReturnType<typeof setTimeout> | undefined;
     pc.onconnectionstatechange = () => {

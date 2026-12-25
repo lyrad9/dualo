@@ -4,7 +4,7 @@ export const web = {
     home: "/", self: "/web", download: "/telecharger", other: "EN", otherHref: "/en/web", otherLabel: "English",
     getApp: "Télécharger l'app",
     titlePc: "Relie ton téléphone.", titlePhone: "Relie ton ordinateur.",
-    leadPc: "Ouvre l'appareil photo du téléphone et vise le code. Rien à installer, aucun compte.",
+    leadPc: "Sur le même Wi-Fi, vise le code avec l'appareil photo du téléphone. Rien à installer, aucun compte.",
     leadPhone: "Ouvre dualo.lyrad.dev/web sur l'ordinateur, puis scanne son code avec l'appareil photo ou tape-le ici.",
     orType: "Ou ouvre dualo.lyrad.dev/web sur l'autre appareil et tape ce code :",
     haveCode: "Tu as le code de l'autre appareil ?", codeLabel: "Code à 6 caractères", join: "Relier",
@@ -28,7 +28,6 @@ export const web = {
     save: "Enregistrer", saved: "Enregistré", saveAll: "Tout enregistrer", copy: "Copier", open: "Ouvrir", stop: "Arrêter", remove: "Retirer de la liste",
     keep: "Les fichiers reçus restent dans cette page : enregistre-les avant de la fermer.",
     privacy: "Tout est chiffré et va directement d'un appareil à l'autre. Le site sert seulement à les mettre en relation.",
-    privacyRelay: "Tout est chiffré et va directement d'un appareil à l'autre. Si leurs réseaux l'empêchent, tout passe par un relais, qui ne peut rien lire.",
     net: {
       ask: "Pas encore sur le même réseau ?", create: "Crée un réseau", close: "Fermer", title: "Crée un réseau pour tes appareils",
       lead: "Un téléphone ou un PC peut faire le Wi-Fi pour l'autre. Il faut que les appareils soient l'un près de l'autre.",
@@ -45,7 +44,7 @@ export const web = {
     home: "/en", self: "/en/web", download: "/en/download", other: "FR", otherHref: "/web", otherLabel: "Français",
     getApp: "Get the app",
     titlePc: "Link your phone.", titlePhone: "Link your computer.",
-    leadPc: "Open your phone's camera and point it at the code. Nothing to install, no account.",
+    leadPc: "On the same Wi-Fi, point your phone's camera at the code. Nothing to install, no account.",
     leadPhone: "Open dualo.lyrad.dev/en/web on the computer, then scan its code with the camera or type it here.",
     orType: "Or open dualo.lyrad.dev/en/web on the other device and type this code:",
     haveCode: "Got the other device's code?", codeLabel: "6-character code", join: "Link",
@@ -69,7 +68,6 @@ export const web = {
     save: "Save", saved: "Saved", saveAll: "Save all", copy: "Copy", open: "Open", stop: "Stop", remove: "Remove from the list",
     keep: "Received files only live in this page: save them before you close it.",
     privacy: "Everything is encrypted and goes straight from one device to the other. The site only introduces them.",
-    privacyRelay: "Everything is encrypted and goes straight from one device to the other. If their networks prevent it, it goes through a relay that can't read any of it.",
     net: {
       ask: "Not on the same network yet?", create: "Create a network", close: "Close", title: "Create a network for your devices",
       lead: "A phone or a PC can be the Wi-Fi for the other one. The devices need to be close to each other.",

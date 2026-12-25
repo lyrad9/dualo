@@ -15,23 +15,6 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // sans I, L, O, 0, 1
 const CODE = /^[A-HJKMNP-Z2-9]{6}$/;
 const HEX = /^[a-f0-9]{32}$/;
 
-/** Accès de courte durée au relais, pour deux appareils qui ne peuvent pas se joindre directement. Sans clé, la liaison reste directe. */
-async function iceServers(): Promise<unknown[] | null> {
-  const { TURN_KEY_ID: key, TURN_KEY_API_TOKEN: secret } = process.env;
-  if (!key || !secret) return null;
-  try {
-    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${key}/credentials/generate-ice-servers`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
-      body: JSON.stringify({ ttl: 6 * 3600 }),
-      signal: AbortSignal.timeout(4000),
-    });
-    return r.ok ? ((await r.json()) as { iceServers: unknown[] }).iceServers : null;
-  } catch {
-    return null;
-  }
-}
-
 type Room = { token: string; at: number };
 type Req = { id: string; n: string; name: string };
 type Sdp = { n: string; sdp?: string; refused?: boolean };
@@ -76,14 +59,6 @@ export async function POST(request: Request) {
 
   const code = typeof b.code === "string" && CODE.test(b.code) ? b.code : null;
   if (!code) return json({ error: "code" }, 404);
-
-  /* --- Le relais : pour l'hôte à qui un appareil a écrit, et pour l'invité que l'hôte a accepté. --- */
-  if (b.op === "ice") {
-    const room = await get<Room>(`room/${code}`);
-    const host = !!room && typeof b.token === "string" && same(room.token, b.token) && !!(await get(`req/${code}`));
-    const guest = !!room && typeof b.id === "string" && HEX.test(b.id) && !!(await get<Sdp>(`offer/${b.id}`))?.sdp;
-    return host || guest ? json({ iceServers: await iceServers() }) : json({ error: "gone" }, 410);
-  }
 
   /* --- Côté hôte : il faut le jeton de la salle. --- */
   if (b.op === "wait" || b.op === "offer" || b.op === "refuse" || b.op === "close") {

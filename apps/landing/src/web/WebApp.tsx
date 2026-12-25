@@ -52,7 +52,7 @@ function useLink() {
   return { link, s };
 }
 
-export function WebApp({ t, relay }: { t: WebText; relay: boolean }) {
+export function WebApp({ t }: { t: WebText }) {
   const { link, s } = useLink();
   const [phone, setPhone] = useState(false);
   useEffect(() => setPhone(isPhone()), []);
@@ -118,7 +118,7 @@ export function WebApp({ t, relay }: { t: WebText; relay: boolean }) {
         )}
       </main>
 
-      <p className="relative z-10 mx-auto max-w-[640px] px-5 pb-7 text-center text-[13px] leading-relaxed text-muted">{relay ? t.privacyRelay : t.privacy}</p>
+      <p className="relative z-10 mx-auto max-w-[640px] px-5 pb-7 text-center text-[13px] leading-relaxed text-muted">{t.privacy}</p>
       {s.phase === "asking" && link && <Ask t={t} name={s.ask} onAnswer={(ok) => link.answerAsk(ok)} />}
     </div>
   );
