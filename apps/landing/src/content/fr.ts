@@ -44,6 +44,7 @@ export const fr: Dict = {
       { label: "Envoyer et recevoir des fichiers", web: true },
       { label: "Voir les photos, lire les vidéos", web: true },
       { label: "Presse-papiers", web: true },
+      { label: "Ouvrir un dossier partagé par l'autre appareil", web: true },
       { label: "Piloter le PC à distance", web: false },
       { label: "Webcam du PC", web: false },
       { label: "Écran sur la TV, second écran", web: false },

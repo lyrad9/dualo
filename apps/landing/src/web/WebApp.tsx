@@ -5,6 +5,8 @@ import { renderSVG } from "uqr";
 import type { WebText } from "@/content/web";
 import { Logo } from "@/components/Logo";
 import { Phone } from "@/components/devices";
+import { Icon3D } from "@/components/Icon3D";
+import { Folders } from "./SharedFolders";
 import { NetworkHelp } from "./NetworkHelp";
 import { Link, MAX_TEXT, type Item, type State } from "./link";
 
@@ -28,7 +30,7 @@ function weight(n: number, t: WebText) {
 }
 
 /** Garde le même objet Link pendant toute la vie de la page, et redessine quand il change. */
-const EMPTY: State = { phase: "opening", code: "", host: true, peer: "", ask: "", items: [] };
+const EMPTY: State = { phase: "opening", code: "", host: true, peer: "", ask: "", items: [], mine: [], theirs: [], asks: {} };
 function useLink() {
   const [link, setLink] = useState<Link | null>(null);
   useEffect(() => {
@@ -302,8 +304,14 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => { if (e.target.files?.length) link.addFiles(e.target.files); e.target.value = ""; };
   const submit = () => { if (link.sendText(text)) setText(""); };
-  const shots = s.items.filter((i) => i.url && i.type.startsWith("image/")).slice(0, 2);
   const ready = s.items.filter((i) => i.dir === "in" && i.kind === "file" && i.state === "done" && !i.saved);
+
+  // un fichier demandé dans un dossier partagé s'enregistre dès son arrivée ; sur iPhone il faut toucher « Enregistrer »
+  const kept = useRef(new Set<string>());
+  useEffect(() => {
+    if (isIos()) return;
+    for (const i of s.items) if (i.pull && i.state === "done" && !kept.current.has(i.id)) { kept.current.add(i.id); if (!i.saved) save(i, link); }
+  }, [s.items, link]);
 
   const saveAll = async () => {
     if (isIos()) {
@@ -322,18 +330,13 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
             <p className="mt-1 text-muted">{t.lostText}</p>
           </div>
         )}
-        {/* le dossier de Dualo : ce qu'on y dépose part vers l'autre appareil */}
-        <div className={`web-folder ${over ? "over" : ""}`}>
-          <span className="back" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {shots.map((i, k) => <img key={i.id} src={i.url} alt="" className={shots.length === 1 ? "one" : k ? "b" : "a"} />)}
-          <div className="front">
-            <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{over ? t.dropNow : phone ? t.dropPhone.replace("{n}", s.peer) : t.drop}</h1>
-            {!phone && <p className="mt-1.5 text-[15px] text-white/80">{t.dropText.replace("{n}", s.peer)}</p>}
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              {phone && <button type="button" onClick={() => media.current?.click()} className="web-white">{t.photos}</button>}
-              <button type="button" onClick={() => files.current?.click()} className={phone ? "web-ghost" : "web-white"}>{t.choose}</button>
-            </div>
+        <div className={`web-drop ${over ? "over" : ""}`}>
+          <Icon3D name="upload" size={60} />
+          <h1 className="mt-5 text-[24px] font-semibold leading-tight tracking-[-0.02em]">{over ? t.dropNow : phone ? t.dropPhone.replace("{n}", s.peer) : t.drop}</h1>
+          {!phone && <p className="mt-1.5 text-[15px] text-muted">{t.dropText.replace("{n}", s.peer)}</p>}
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            {phone && <button type="button" onClick={() => media.current?.click()} className="btn-primary h-12 px-5 text-[15px] font-semibold">{t.photos}</button>}
+            <button type="button" onClick={() => files.current?.click()} className={`${phone ? "btn-secondary" : "btn-primary"} h-12 px-5 text-[15px] font-semibold`}>{t.choose}</button>
           </div>
         </div>
         <input ref={files} type="file" multiple hidden onChange={pick} data-testid="files" />
@@ -354,13 +357,15 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
         </form>
       </section>
 
-      <section aria-label={t.list} className="min-w-0">
+      <div className="min-w-0">
+      <Folders t={t} s={s} link={link} phone={phone} kit={{ weight: (n) => weight(n, t), ext: (n) => <Ext label={extOf(n)} dir="in" />, save: (i) => save(i, link) }} />
+      <section aria-label={t.list}>
         <div className="mb-4 flex min-h-11 items-center justify-between gap-4">
           <h2 className="text-[22px] font-semibold tracking-[-0.02em]">{t.list}</h2>
           {ready.length > 1 && <button type="button" onClick={saveAll} className="btn-secondary !text-brand h-11 px-4 text-[14px] font-semibold">{t.saveAll}</button>}
         </div>
         {s.items.length === 0 ? (
-          <div className="rounded-[22px] border-[3px] border-dashed border-ink/10 px-6 py-14 text-center">
+          <div className="rounded-[22px] bg-white px-6 py-10 text-center shadow-[0_0_0_1px_rgb(11_16_32/0.05),0_24px_50px_-34px_rgb(11_16_32/0.4)]">
             <p className="text-[17px] font-semibold">{t.empty}</p>
             <p className="mt-1.5 text-[15px] text-muted">{t.emptyText}</p>
           </div>
@@ -371,6 +376,7 @@ function Exchange({ t, s, link, phone }: { t: WebText; s: State; link: Link; pho
         )}
         {ready.length > 0 && <p className="mt-4 text-[14px] text-muted">{t.keep}</p>}
       </section>
+      </div>
     </div>
   );
 }
@@ -419,10 +425,13 @@ function Row({ t, i, link }: { t: WebText; i: Item; link: Link }) {
 function Thumb({ i }: { i: Item }): ReactNode {
   // eslint-disable-next-line @next/next/no-img-element
   if (i.url && i.type.startsWith("image/")) return <img src={i.url} alt="" className="size-12 shrink-0 rounded-[11px] object-cover" />;
-  const ext = i.kind === "text" ? "Aa" : (i.name.match(/\.([a-z0-9]{1,4})$/i)?.[1] ?? "•").toUpperCase();
+  return <Ext label={i.kind === "text" ? "Aa" : extOf(i.name)} dir={i.dir} big={i.kind === "text"} />;
+}
+const extOf = (name: string) => (name.match(/\.([a-z0-9]{1,4})$/i)?.[1] ?? "•").toUpperCase();
+function Ext({ label, dir, big }: { label: string; dir: Item["dir"]; big?: boolean }) {
   return (
-    <span aria-hidden="true" className={`flex size-12 shrink-0 items-center justify-center rounded-[11px] text-[12px] font-bold ${i.dir === "in" ? "bg-[linear-gradient(180deg,#4decd9,#14d9c4)] text-[#06211e]" : "bg-[linear-gradient(180deg,#5d80ff,#2e5bff)] text-white"} ${i.kind === "text" ? "!text-[17px]" : ""}`}>
-      {ext}
+    <span aria-hidden="true" className={`flex size-12 shrink-0 items-center justify-center rounded-[11px] font-bold ${big ? "text-[17px]" : "text-[12px]"} ${dir === "in" ? "bg-[linear-gradient(180deg,#4decd9,#14d9c4)] text-[#06211e]" : "bg-[linear-gradient(180deg,#5d80ff,#2e5bff)] text-white"}`}>
+      {label}
     </span>
   );
 }

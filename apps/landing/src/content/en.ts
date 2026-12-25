@@ -43,6 +43,7 @@ export const en: Dict = {
       { label: "Send and receive files", web: true },
       { label: "View photos, play videos", web: true },
       { label: "Clipboard", web: true },
+      { label: "Open a folder the other device shares", web: true },
       { label: "Remote control of the PC", web: false },
       { label: "PC webcam", web: false },
       { label: "Screen on the TV, second screen", web: false },

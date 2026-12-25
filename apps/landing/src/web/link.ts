@@ -3,6 +3,8 @@
  * La page qui affiche le code est l'hôte ; celle qui le lit est l'invité. L'hôte doit accepter.
  * Ensuite tout passe par un canal de données chiffré, sans serveur au milieu : les deux appareils doivent être sur le même réseau.
  */
+import { MAX_ENTRIES, pickFolder, sorted, type Dir, type Entry } from "./folders";
+
 export type Phase = "opening" | "waiting" | "expired" | "asking" | "joining" | "connecting" | "on" | "lost" | "refused" | "badcode" | "failed" | "offline";
 
 export type Item = {
@@ -19,14 +21,23 @@ export type Item = {
   url?: string;
   blob?: Blob;
   saved?: boolean;
+  q?: string; // la demande de l'autre appareil à laquelle cet envoi répond
+  pull?: string; // le chemin demandé ici, dans un dossier partagé de l'autre appareil
 };
 
-export type State = { phase: Phase; code: string; host: boolean; peer: string; ask: string; items: Item[] };
+export type Share = { id: string; name: string };
+
+export type State = { phase: Phase; code: string; host: boolean; peer: string; ask: string; items: Item[]; mine: Share[]; theirs: Share[]; asks: Record<string, "wait" | "no"> };
 
 type Ctl =
   | { t: "hi"; name: string }
   | { t: "text"; id: string; text: string }
-  | { t: "file"; id: string; name: string; size: number; type: string }
+  | { t: "file"; id: string; name: string; size: number; type: string; q?: string }
+  | { t: "share"; list: Share[] }
+  | { t: "ls"; q: string; path: string[] }
+  | { t: "lsr"; q: string; list: Entry[]; end: boolean; ok: boolean }
+  | { t: "pull"; q: string; path: string[] }
+  | { t: "no"; q: string }
   | { t: "end"; id: string }
   | { t: "abort"; id: string }
   | { t: "stop"; id: string }
@@ -68,7 +79,7 @@ function gathered(pc: RTCPeerConnection) {
   });
 }
 
-const START: State = { phase: "opening", code: "", host: true, peer: "", ask: "", items: [] };
+const START: State = { phase: "opening", code: "", host: true, peer: "", ask: "", items: [], mine: [], theirs: [], asks: {} };
 
 export class Link {
   private state = START;
@@ -84,6 +95,12 @@ export class Link {
   private pumping = false;
   private halted = new Set<string>();
   private inbox: { id: string; size: number; type: string; got: number; parts: BlobPart[]; loose: number; shown: number } | null = null;
+
+  private dirs = new Map<string, Dir>(); // mes dossiers partagés
+  private guest = "";
+  private era = 0; // change dès que les partages sont oubliés
+  private lists = new Map<string, { got: Entry[]; done: (l: Entry[] | null) => void }>();
+  private pulls = new Map<string, string>(); // demande → chemin
 
   constructor(private me: string) {}
 
@@ -108,6 +125,7 @@ export class Link {
   async host(fresh = false) {
     const run = ++this.run;
     this.drop();
+    this.forget();
     this.set({ phase: "opening", host: true, code: "", peer: "", ask: "" });
     let old: { code?: string; token?: string; approved?: string[] } = {};
     if (!fresh) try { old = JSON.parse(sessionStorage.getItem("dualo-host") ?? "{}"); } catch {}
@@ -152,6 +170,8 @@ export class Link {
         } else {
           this.approved.add(g.id);
           this.keep(code);
+          if (g.id !== this.guest) this.forget(); // un dossier partagé avec un appareil ne l'est pas avec le suivant
+          this.guest = g.id;
           this.set({ phase: "connecting", ask: "", peer: g.name });
           const linked = await this.offer(run, code, g.id, g.n);
           if (run !== this.run) return;
@@ -191,6 +211,7 @@ export class Link {
   async join(code: string, again = false) {
     const run = ++this.run;
     this.drop();
+    if (!again) this.forget();
     if (!this.id) {
       try { this.id = sessionStorage.getItem("dualo-guest") ?? ""; } catch {}
       if (!/^[a-f0-9]{32}$/.test(this.id)) this.id = hex();
@@ -248,6 +269,8 @@ export class Link {
     this.pc = null;
     this.dc = null;
     this.inbox = null;
+    this.lists.forEach((l) => l.done(null));
+    this.lists.clear();
     try { dc?.close(); } catch {}
     try { pc?.close(); } catch {}
   }
@@ -259,6 +282,7 @@ export class Link {
       if (this.dc !== dc) return;
       this.set({ phase: "on" });
       this.send({ t: "hi", name: this.me });
+      this.announce();
       this.pump();
     };
     dc.onopen = open;
@@ -291,13 +315,89 @@ export class Link {
     } catch {}
   }
 
+  /* ------------------------------------------------ dossiers partagés */
+  private forget() {
+    this.era++;
+    this.dirs.clear();
+    this.pulls.clear();
+    this.set({ mine: [], theirs: [], asks: {} });
+  }
+  private announce() { this.send({ t: "share", list: this.state.mine }); }
+  async share() {
+    const era = this.era;
+    const f = await pickFolder();
+    // la liaison a pu changer pendant le choix : ce dossier n'était pas pour un autre appareil
+    if (!f || era !== this.era) return;
+    const id = hex();
+    this.dirs.set(id, f.dir);
+    this.set({ mine: [...this.state.mine, { id, name: f.name.slice(0, 250) }] });
+    this.announce();
+  }
+  unshare(id: string) {
+    this.dirs.delete(id);
+    this.set({ mine: this.state.mine.filter((s) => s.id !== id) });
+    this.announce();
+  }
+  private async at(path: unknown): Promise<Dir> {
+    if (!Array.isArray(path) || path.length > 100 || path.some((p) => typeof p !== "string")) throw new Error("chemin");
+    let d = this.dirs.get(path[0]);
+    if (!d) throw new Error("dossier");
+    for (const n of path.slice(1)) d = await d.dir(n);
+    return d;
+  }
+  private async reply(q: string, path: unknown) {
+    const dc = this.dc;
+    let list: Entry[] = [], ok = true;
+    try { list = sorted(await (await this.at(path)).list()); } catch { ok = false; }
+    if (this.dc !== dc) return;
+    // un message ne doit pas dépasser 64 Ko : une longue liste part en plusieurs fois
+    let part: Entry[] = [], size = 0;
+    for (const e of list) {
+      part.push(e);
+      size += e.n.length * 3 + 40;
+      if (size > 40_000) { this.send({ t: "lsr", q, list: part, end: false, ok }); part = []; size = 0; }
+    }
+    this.send({ t: "lsr", q, list: part, end: true, ok });
+  }
+  private async give(q: string, path: unknown) {
+    const dc = this.dc;
+    try {
+      const names = path as string[];
+      const file = await (await this.at(names.slice(0, -1))).file(names[names.length - 1]);
+      if (this.dc === dc) this.addFiles([file], q);
+    } catch { if (this.dc === dc) this.send({ t: "no", q }); }
+  }
+  /** Le contenu d'un dossier de l'autre appareil, ou null s'il ne répond pas. */
+  ls(path: string[]): Promise<Entry[] | null> {
+    if (this.dc?.readyState !== "open") return Promise.resolve(null);
+    const q = hex();
+    return new Promise((res) => {
+      const done = (l: Entry[] | null) => { clearTimeout(t); this.lists.delete(q); res(l); };
+      const t = setTimeout(() => done(null), 30_000);
+      this.lists.set(q, { got: [], done });
+      this.send({ t: "ls", q, path });
+    });
+  }
+  /** Demande un fichier d'un dossier de l'autre appareil ; il arrive comme un envoi ordinaire. */
+  pull(path: string[]) {
+    if (this.dc?.readyState !== "open") return;
+    const q = hex(), key = JSON.stringify(path);
+    this.pulls.set(q, key);
+    this.set({ asks: { ...this.state.asks, [key]: "wait" } });
+    this.send({ t: "pull", q, path });
+  }
+  private answered(key: string, no = false) {
+    const { [key]: _, ...asks } = this.state.asks;
+    this.set({ asks: no ? { ...asks, [key]: "no" } : asks });
+  }
+
   /* ------------------------------------------------ envoi */
-  addFiles(list: Iterable<File>) {
+  addFiles(list: Iterable<File>, q?: string) {
     const items: Item[] = [];
     for (const f of list) {
       const id = hex();
       this.files.set(id, f);
-      items.push({ id, dir: "out", kind: "file", name: f.name || "fichier", size: f.size, type: f.type, done: 0, state: "wait", at: Date.now(), url: /^image\/(?!svg)/.test(f.type) ? URL.createObjectURL(f) : undefined });
+      items.push({ id, dir: "out", kind: "file", name: f.name || "fichier", size: f.size, type: f.type, done: 0, state: "wait", at: Date.now(), q, url: /^image\/(?!svg)/.test(f.type) ? URL.createObjectURL(f) : undefined });
     }
     if (!items.length) return;
     this.set({ items: [...items.reverse(), ...this.state.items] });
@@ -317,7 +417,10 @@ export class Link {
     if (i.dir === "in") {
       this.send({ t: "stop", id });
       if (this.inbox?.id === id) this.inbox = null;
-    } else this.halted.add(id);
+    } else {
+      if (i.state === "wait" && i.q) this.send({ t: "no", q: i.q }); // l'autre appareil l'attend
+      this.halted.add(id);
+    }
     this.item(id, { state: "stopped" });
   }
   retry(id: string) {
@@ -346,7 +449,7 @@ export class Link {
         if (!next || dc?.readyState !== "open") return;
         const file = this.files.get(next.id)!;
         this.item(next.id, { state: "move", done: 0 });
-        this.send({ t: "file", id: next.id, name: next.name.slice(0, 250), size: file.size, type: file.type.slice(0, 100) });
+        this.send({ t: "file", id: next.id, name: next.name.slice(0, 250), size: file.size, type: file.type.slice(0, 100), q: next.q });
         let ok = true, shown = 0;
         try {
           // on lit par blocs d'un Mo : bien plus rapide qu'une lecture par morceau
@@ -414,12 +517,31 @@ export class Link {
     if (m.t === "text") {
       return this.set({ items: [{ id: String(m.id), dir: "in", kind: "text", name: "", size: 0, type: "", done: 0, state: "done", at: now, text: String(m.text).slice(0, MAX_TEXT) }, ...this.state.items] });
     }
+    if (m.t === "share") {
+      const list = Array.isArray(m.list) ? m.list.slice(0, 50).map((s) => ({ id: String(s?.id), name: String(s?.name).slice(0, 250) })) : [];
+      return this.set({ theirs: list, asks: {} });
+    }
+    if (m.t === "ls") return void this.reply(String(m.q), m.path);
+    if (m.t === "pull") return void this.give(String(m.q), m.path);
+    if (m.t === "lsr") {
+      const l = this.lists.get(m.q);
+      if (!l) return;
+      if (!m.ok || !Array.isArray(m.list)) return l.done(null);
+      for (const e of m.list) if (l.got.length <= MAX_ENTRIES) l.got.push({ n: String(e.n), ...(e.d ? { d: 1 as const } : { s: Number(e.s) || 0 }) });
+      return m.end ? l.done(l.got) : undefined;
+    }
+    if (m.t === "no") {
+      const key = this.pulls.get(m.q);
+      this.pulls.delete(m.q);
+      return key ? this.answered(key, true) : undefined;
+    }
     if (m.t === "file") {
       const size = Number(m.size), id = String(m.id);
       if (!Number.isFinite(size) || size < 0) return;
       const type = safeType(String(m.type));
       this.inbox = { id, size, type, got: 0, parts: [], loose: 0, shown: 0 };
-      const row: Item = { id, dir: "in", kind: "file", name: String(m.name).slice(0, 250), size, type, done: 0, state: "move", at: now };
+      const row: Item = { id, dir: "in", kind: "file", name: String(m.name).slice(0, 250), size, type, done: 0, state: "move", at: now, pull: m.q ? this.pulls.get(m.q) : undefined };
+      if (row.pull) this.answered(row.pull);
       return this.set({ items: [row, ...this.state.items.filter((i) => i.id !== id)] });
     }
     if (m.t === "end") {
