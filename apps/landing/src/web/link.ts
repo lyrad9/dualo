@@ -155,15 +155,17 @@ export class Link {
 
   /** Guette les demandes tant que personne n'est relié, puis reprend si la liaison tombe. */
   private async wait(run: number, code: string) {
-    let since = Date.now(), seen = "", misses = 0;
+    let since = Date.now(), seen = "", misses = 0, gone = 0;
     while (run === this.run) {
       if (this.state.phase === "on") { since = Date.now(); await sleep(1000); continue; }
       if (Date.now() - since > IDLE) return this.set({ phase: "expired" });
       const r = await relay<{ guest: { id: string; n: string; name: string } | null }>({ op: "wait", code, token: this.token });
       if (run !== this.run) return;
+      // la mémoire du site met parfois une seconde ou deux à se mettre à jour : une seule réponse ne suffit pas
+      if (r.status === 410 && ++gone < 4) { await sleep(1000); continue; }
       if (r.status === 410) return this.set({ phase: "expired" });
       if (!r.data) { if (++misses > 5) return this.set({ phase: "offline" }); await sleep(2000); continue; }
-      misses = 0;
+      misses = gone = 0;
       const g = r.data.guest;
       if (g && g.n !== seen) {
         seen = g.n;
@@ -231,7 +233,11 @@ export class Link {
     }
     const n = hex();
     this.set({ phase: again ? "lost" : "joining", host: false, code, ask: "" });
-    const r = await relay({ op: "join", code, id: this.id, n, name: this.me });
+    let r = await relay({ op: "join", code, id: this.id, n, name: this.me });
+    for (let i = 0; i < 2 && r.status === 404 && run === this.run; i++) { // un code tout neuf peut ne pas être connu tout de suite
+      await sleep(900);
+      r = await relay({ op: "join", code, id: this.id, n, name: this.me });
+    }
     if (run !== this.run) return;
     if (r.status === 404) return this.set({ phase: "badcode" });
     if (!r.data) return this.set({ phase: "offline" });

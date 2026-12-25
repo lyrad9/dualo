@@ -10,19 +10,30 @@ const ask = async (body) => {
   return { status: r.status, data: await r.json() };
 };
 
+/** La mémoire de Vercel met parfois une seconde ou deux à se mettre à jour : on redemande, comme le fait la page. */
+const until = async (body, ok) => {
+  let r;
+  for (let i = 0; i < 6; i++) {
+    r = await ask(body);
+    if (ok(r)) break;
+    await new Promise((f) => setTimeout(f, 700));
+  }
+  return r;
+};
+
 test("deux appareils se trouvent avec le code, et l'hôte garde la main", async () => {
   const { code, token } = (await ask({ op: "open" })).data;
   const id = hex(), n = hex();
-  assert.equal((await ask({ op: "join", code, id, n, name: "Essai" })).status, 200);
-  assert.equal((await ask({ op: "wait", code, token })).data.guest.name, "Essai");
+  assert.equal((await until({ op: "join", code, id, n, name: "Essai" }, (r) => r.status === 200)).status, 200);
+  assert.equal((await until({ op: "wait", code, token }, (r) => r.data.guest)).data.guest?.name, "Essai");
   assert.equal((await ask({ op: "wait", code, token: hex() })).status, 410, "mauvais jeton");
   assert.equal((await ask({ op: "poll", code, id, n })).data.offer, null, "l'hôte n'a pas accepté");
-  assert.equal((await ask({ op: "offer", code, token, id, n, sdp: "v=0" })).status, 200);
-  assert.equal((await ask({ op: "poll", code, id, n })).data.offer.sdp, "v=0");
+  assert.equal((await until({ op: "offer", code, token, id, n, sdp: "v=0" }, (r) => r.status === 200)).status, 200);
+  assert.equal((await until({ op: "poll", code, id, n }, (r) => r.data.offer)).data.offer?.sdp, "v=0");
   assert.equal((await ask({ op: "answer", code, id, n, sdp: "v=1" })).status, 200);
-  assert.equal((await ask({ op: "wait", code, token, id })).data.answer.sdp, "v=1");
+  assert.equal((await until({ op: "wait", code, token, id }, (r) => r.data.answer)).data.answer?.sdp, "v=1");
   await ask({ op: "close", code, token });
-  assert.equal((await ask({ op: "join", code, id, n, name: "Essai" })).status, 404, "salle fermée");
+  assert.equal((await until({ op: "join", code, id, n, name: "Essai" }, (r) => r.status === 404)).status, 404, "salle fermée");
 });
 
 test("une demande mal formée est refusée", async () => {
