@@ -272,6 +272,17 @@ export default function Share() {
           />
         </Card>
 
+        {/* An iPhone does it with its own "Recopie de l'écran" (AirPlay). */}
+        {Platform.OS === "android" && (
+          <>
+            <SectionTitle>Écran sur le PC</SectionTitle>
+            <Card>
+              <Text style={[styles.small, { color: t.muted }]}>Affiche l'écran de ce téléphone en direct sur ton PC, sans câble.</Text>
+              <Button title="Montrer mon écran" size="md" onPress={() => router.push("/screen")} style={{ marginTop: 14 }} />
+            </Card>
+          </>
+        )}
+
         <SectionTitle>Presse-papiers</SectionTitle>
         <Card>
           <Text style={[styles.small, { color: t.muted }]}>

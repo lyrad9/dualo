@@ -33,6 +33,7 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="webcam" />
+          <Stack.Screen name="screen" />
           <Stack.Screen name="pair" options={{ presentation: "modal" }} />
         </Stack>
       </SessionProvider>

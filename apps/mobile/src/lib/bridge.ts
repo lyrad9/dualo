@@ -428,6 +428,12 @@ class Bridge {
     return `${this.origin().replace(/^http/, "ws")}/ws/camera?role=send&t=${encodeURIComponent(this.pairing.token)}`;
   }
 
+  /** Where the Android app sends its screen (modules/dualo-screen). */
+  screenUrl(): string | null {
+    if (!this.pairing || !this.place) return null;
+    return `${this.origin().replace(/^http/, "ws")}/ws/screen?t=${encodeURIComponent(this.pairing.token)}`;
+  }
+
   /** Link for the iOS "Open on PC" shortcut (share sheet): POST a URL there. */
   openUrlShortcut(): string | null {
     return this.pairing ? this.urlFor("/api/openurl") : null;
