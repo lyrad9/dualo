@@ -52,6 +52,21 @@ export function Phone({ children, landscape = false, className = "" }: { childre
   );
 }
 
+/**
+ * PC et téléphone posés sur la même ligne : le téléphone passe devant et recouvre le bord de l'écran du PC.
+ * `side` : le côté du téléphone. Les mesures sont en % de la largeur du duo.
+ */
+export function Duo({ laptop, phone, side = "right", className = "" }: { laptop: ReactNode; phone: ReactNode; side?: "left" | "right"; className?: string }) {
+  return (
+    <div className={`${pos(className)} ${className}`}>
+      <div className="relative aspect-[1000/613]">
+        <Laptop className={`absolute bottom-0 w-[88%] ${side === "right" ? "left-0" : "right-0"}`}>{laptop}</Laptop>
+        <Phone className={`absolute bottom-0 w-[30%] ${side === "right" ? "right-0" : "left-0"}`}>{phone}</Phone>
+      </div>
+    </div>
+  );
+}
+
 /** Téléphone Android : bords droits et fins, caméra ronde au milieu, boutons à droite. Dessiné, sans marque. */
 export function AndroidPhone({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (

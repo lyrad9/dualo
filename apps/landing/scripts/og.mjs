@@ -20,7 +20,7 @@ const duo = (pc, tel) => laptop(pc, "left:500px;top:112px;width:820px") + phone(
 
 /* id → fond, texte clair ou non, appareils, titres fr et en */
 const L = {
-  home: ["hero", 0, duo("mac-home", "p-home"), "Jongle entre ton PC et ton téléphone", "Juggle your PC and your phone"],
+  home: ["hero", 0, duo("mac-home", "p-home"), "Tous tes appareils enfin connectés", "All your devices finally connected"],
   pilot: ["pilot", 1, duo("mac-photos", "p-remote")],
   files: ["files", 0, duo("mac-photos", "p-photos")],
   remote: ["glow", 1, phone("p-actions", "left:640px;top:84px;width:250px") + phone("p-player", "left:900px;top:150px;width:250px")],

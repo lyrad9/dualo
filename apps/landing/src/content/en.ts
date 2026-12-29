@@ -4,7 +4,7 @@ import type { Dict } from "./types";
 export const en: Dict = {
   lang: "en",
   meta: {
-    title: "Dualo: juggle your PC and your phone",
+    title: "Dualo: all your devices finally connected",
     description: "Control your PC from your phone, transfer files without a cable and use the phone as a webcam. Android and iPhone, no account.",
   },
   nav: { menu: "Main menu", features: "Features", how: "How it works", compare: "Compare", download: "Download", github: "GitHub", githubLabel: "See Dualo on GitHub", other: "FR", otherHref: "/", otherLabel: "Français" },
@@ -51,8 +51,8 @@ export const en: Dict = {
     ],
   },
   hero: {
-    title: "Juggle your PC\nand your phone.",
-    lead: "Take control of your PC, swap your files, use your phone as a webcam. No account, no server.",
+    title: "All your devices\nfinally connected.",
+    lead: "Files, remote access, webcam, remote control: Dualo links your devices. No account, no server.",
     hintDrag: "Drag on the phone",
     hintTap: "Tap to click",
     phoneLabel: "The trackpad, on your phone",
@@ -220,7 +220,7 @@ export const en: Dict = {
       { icon: "link", title: "Open a link", text: "A link from your phone opens on the PC.", shot: "link" },
       { icon: "mic", title: "Dictate", text: "What you dictate is typed wherever the PC's cursor is.", shot: "dictate" },
       { icon: "clipboard", title: "Clipboard", text: "Copy on your PC, paste on your phone. Text and images alike.", shot: "clipboard" },
-      { icon: "bell", title: "Notifications", text: "Files received, devices, remote control: the PC keeps track.", shot: "notifs" },
+      { icon: "bell", title: "Notifications", text: "Files received, devices, remote control, apps, across all your devices.", shot: "notifs" },
       { icon: "battery", title: "Battery", text: "Your phone's battery shows on the PC, with an alert below 15%.", shot: "battery" },
       { icon: "globe", title: "Away from home", text: "Your phone finds your PC, even far from your Wi-Fi.", shot: "away", wide: true },
     ],

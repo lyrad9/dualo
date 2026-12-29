@@ -1,7 +1,7 @@
 "use client";
 
 import type { Dict, FeatureId } from "@/content/types";
-import { AndroidPhone, Cursor, Laptop, Phone, Screen, Toast, Tv } from "./devices";
+import { AndroidPhone, Cursor, Duo, Laptop, Phone, Screen, Toast, Tv } from "./devices";
 import { CallScreen, Finger, Tour, VideoPlayer } from "./scenes";
 import { KeysDemo } from "./Keys";
 import { SlidesDemo } from "./Slides";
@@ -26,6 +26,9 @@ const FINGER_PAD: P[] = [
   [78, 54],
   [42, 68],
 ];
+/* Place du duo PC + téléphone dans la scène. */
+const DUO = "absolute bottom-[6%] left-1/2 w-[90%] -translate-x-1/2 sm:w-[76%]";
+
 /** Une scène réelle par onglet : vraies captures de Dualo, vrais appareils. */
 export function FeatureDemo({ d, id, tab }: { d: Dict; id: FeatureId; tab: string }) {
   const s = d.shots;
@@ -37,21 +40,26 @@ export function FeatureDemo({ d, id, tab }: { d: Dict; id: FeatureId; tab: strin
 
   if (id === "pilot" && tab === "pad")
     return (
-      <>
-        <Laptop className="absolute bottom-[7%] left-[5%] w-[66%]">
-          <Screen src="/screens/mac-photos.webp" alt={s.mac} />
-          {pcCursor(THUMBS)}
-        </Laptop>
-        <Phone className="absolute bottom-[5%] right-[9%] w-[17%]">
-          <Screen src="/screens/p-remote.webp" alt={s.remote} pos="top" />
-          <Tour points={onPortrait(THUMBS)} duration={9000}>
-            <Cursor className="!static !w-[5cqw] !min-w-0" />
-          </Tour>
-          <Tour points={FINGER_PAD} duration={9000}>
-            <Finger size="w-[18cqw]" />
-          </Tour>
-        </Phone>
-      </>
+      <Duo
+        className={DUO}
+        laptop={
+          <>
+            <Screen src="/screens/mac-photos.webp" alt={s.mac} />
+            {pcCursor(THUMBS)}
+          </>
+        }
+        phone={
+          <>
+            <Screen src="/screens/p-remote.webp" alt={s.remote} pos="top" />
+            <Tour points={onPortrait(THUMBS)} duration={9000}>
+              <Cursor className="!static !w-[5cqw] !min-w-0" />
+            </Tour>
+            <Tour points={FINGER_PAD} duration={9000}>
+              <Finger size="w-[18cqw]" />
+            </Tour>
+          </>
+        }
+      />
     );
 
   if (id === "pilot" && tab === "keys") return <KeysDemo d={d} />;
@@ -60,14 +68,11 @@ export function FeatureDemo({ d, id, tab }: { d: Dict; id: FeatureId; tab: strin
 
   if (id === "files" && tab === "browse")
     return (
-      <>
-        <Laptop className="absolute bottom-[7%] left-[3%] w-[64%]">
-          <Screen src="/screens/mac-photos.webp" alt={s.mac} />
-        </Laptop>
-        <Phone className="absolute bottom-[4%] right-[5%] w-[22%]">
-          <Screen src="/screens/p-photos.webp" alt={s.photos} pos="top" />
-        </Phone>
-      </>
+      <Duo
+        className={DUO}
+        laptop={<Screen src="/screens/mac-photos.webp" alt={s.mac} />}
+        phone={<Screen src="/screens/p-photos.webp" alt={s.photos} pos="top" />}
+      />
     );
 
   if (id === "files" && tab === "play")
@@ -84,17 +89,19 @@ export function FeatureDemo({ d, id, tab }: { d: Dict; id: FeatureId; tab: strin
 
   if (id === "files" && tab === "send")
     return (
-      <>
-        <Laptop className="absolute bottom-[7%] left-[3%] w-[64%]">
-          <Screen src="/screens/mac-photos.webp" alt={s.mac} />
-          <div className="animate-[toast_6s_var(--ease-out-soft)_infinite]">
-            <Toast title={d.demo.received} body="Plage de Grand-Bassam.jpg" img="/photos/beach.jpg" />
-          </div>
-        </Laptop>
-        <Phone className="absolute bottom-[4%] right-[5%] w-[22%]">
-          <Screen src="/screens/p-share.webp" alt={s.share} pos="top" />
-        </Phone>
-      </>
+      <Duo
+        className={DUO}
+        side="left"
+        laptop={
+          <>
+            <Screen src="/screens/mac-photos.webp" alt={s.mac} />
+            <div className="animate-[toast_6s_var(--ease-out-soft)_infinite]">
+              <Toast title={d.demo.received} body="Plage de Grand-Bassam.jpg" img="/photos/beach.jpg" />
+            </div>
+          </>
+        }
+        phone={<Screen src="/screens/p-share.webp" alt={s.share} pos="top" />}
+      />
     );
 
   if (id === "screen" && tab === "mirror")

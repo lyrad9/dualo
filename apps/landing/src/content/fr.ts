@@ -4,7 +4,7 @@ import type { Dict } from "./types";
 export const fr: Dict = {
   lang: "fr",
   meta: {
-    title: "Dualo : jongle entre ton PC et ton téléphone",
+    title: "Dualo : tous tes appareils enfin connectés",
     description:
       "Contrôle ton PC depuis ton téléphone, transfère tes fichiers sans câble et sers-toi du téléphone comme webcam. Android et iPhone, sans compte.",
   },
@@ -52,8 +52,8 @@ export const fr: Dict = {
     ],
   },
   hero: {
-    title: "Jongle entre ton PC\net ton téléphone.",
-    lead: "Prends le contrôle de ton PC, échange tes fichiers, sers-toi du téléphone comme webcam. Sans compte, sans serveur.",
+    title: "Tous tes appareils\nenfin connectés.",
+    lead: "Fichiers, accès à distance, webcam, télécommande : Dualo relie tes appareils. Sans compte, sans serveur.",
     hintDrag: "Glisse sur le téléphone",
     hintTap: "Touche pour cliquer",
     phoneLabel: "Le pavé tactile, sur ton téléphone",
@@ -221,7 +221,7 @@ export const fr: Dict = {
       { icon: "link", title: "Ouvrir un lien", text: "Un lien du téléphone s'ouvre sur le PC.", shot: "link" },
       { icon: "mic", title: "Dicter", text: "Ce que tu dictes s'écrit là où est le curseur du PC.", shot: "dictate" },
       { icon: "clipboard", title: "Presse-papiers", text: "Copie sur le PC, colle sur le téléphone. Du texte comme des images.", shot: "clipboard" },
-      { icon: "bell", title: "Notifications", text: "Fichiers reçus, appareils, pilotage : tout est noté sur le PC.", shot: "notifs" },
+      { icon: "bell", title: "Notifications", text: "Fichiers reçus, appareils, pilotage, applications entre tous tes appareils.", shot: "notifs" },
       { icon: "battery", title: "Batterie", text: "La batterie du téléphone s'affiche sur le PC, avec une alerte sous 15 %.", shot: "battery" },
       { icon: "globe", title: "Hors de chez toi", text: "Ton téléphone retrouve ton PC, même loin de ton Wi-Fi.", shot: "away", wide: true },
     ],
