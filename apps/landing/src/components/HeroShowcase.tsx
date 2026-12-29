@@ -7,7 +7,7 @@ export function HeroShowcase({ d }: { d: Dict }) {
     <div className="mx-auto max-w-[940px] pb-14 sm:pb-20">
       <Duo
         laptop={<Screen src="/screens/mac-photos.webp" alt={d.shots.mac} />}
-        phone={<Screen src="/screens/iphone-home.webp" alt={d.shots.home} pos="top" />}
+        phone={<Screen src="/screens/p-share.webp" alt={d.shots.share} pos="top" />}
       />
     </div>
   );
