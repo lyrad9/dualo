@@ -94,7 +94,7 @@ export function FeaturePage({ d, id }: { d: Dict; id: PageId }) {
           </section>
         </div>
       </main>
-      <Footer d={d} />
+      <Footer d={d} other={featureHref(lang === "fr" ? "en" : "fr", id)} />
     </>
   );
 }

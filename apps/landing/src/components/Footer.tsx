@@ -1,9 +1,10 @@
 import type { Dict } from "@/content/types";
 import { GITHUB_URL } from "@/lib/links";
-import { LogoMark } from "./Logo";
+import { LangSelect } from "./LangSelect";
+import { LogoGlyph, LogoMark } from "./Logo";
 
-/** Pied de page : appel final, liens, grand logotype en filigrane. */
-export function Footer({ d }: { d: Dict }) {
+/** Pied de page : appel final, liens, grand logotype en filigrane. `other` : la même page dans l'autre langue. */
+export function Footer({ d, other = d.nav.otherHref }: { d: Dict; other?: string }) {
   const f = d.footer;
   const year = 2026;
   const fr = d.lang === "fr";
@@ -60,22 +61,8 @@ export function Footer({ d }: { d: Dict }) {
             © {year} Dualo. {f.rights}
           </p>
           <div className="flex items-center gap-2">
-            <span className="mr-1">{f.lang}</span>
-            {[
-              { k: "FR", href: "/", on: fr },
-              { k: "EN", href: "/en", on: !fr },
-            ].map((l) => (
-              <a
-                key={l.k}
-                href={l.href}
-                hrefLang={l.k.toLowerCase()}
-                aria-current={l.on ? "page" : undefined}
-                className={`rounded-[8px] px-2.5 py-1 font-semibold transition-colors ${l.on ? "bg-white/12 text-white" : "hover:text-white"}`}
-              >
-                {l.k}
-              </a>
-            ))}
-            <a href={GITHUB_URL} rel="noopener" aria-label="GitHub" className="ml-3 flex size-8 items-center justify-center rounded-[9px] text-white/60 ring-1 ring-white/15 transition-colors hover:text-white hover:ring-white/30">
+            <LangSelect lang={d.lang} other={other} dark />
+            <a href={GITHUB_URL} rel="noopener" aria-label="GitHub" className="flex size-10 items-center justify-center rounded-[12px] text-white/60 ring-1 ring-white/15 transition-colors hover:text-white hover:ring-white/30">
               <span aria-hidden="true" className="size-4 bg-current [mask:url(/logos/github.svg)_center/contain_no-repeat]" />
             </a>
           </div>
@@ -83,8 +70,9 @@ export function Footer({ d }: { d: Dict }) {
       </div>
 
       {/* grand logotype en filigrane, coupé par le bas de la page */}
-      <p aria-hidden="true" className="pointer-events-none mx-auto -mb-[3.2vw] max-w-[1400px] select-none text-center text-[clamp(7rem,27vw,24rem)] font-bold leading-[0.8] tracking-[-0.06em] text-white/[0.06]">
-        dualo
+      <p aria-hidden="true" className="pointer-events-none mx-auto -mb-[3.2vw] flex max-w-[1400px] select-none items-baseline justify-center text-[clamp(6rem,25vw,22rem)] font-bold leading-[0.8] tracking-[-0.06em] text-white/[0.06]">
+        <LogoGlyph className="mr-[0.05em] h-[0.72em] w-auto shrink-0" />
+        ualo
       </p>
     </footer>
   );

@@ -124,7 +124,7 @@ export function DownloadPage({ d }: { d: Dict }) {
           </p>
         </div>
       </main>
-      <Footer d={d} />
+      <Footer d={d} other={d.lang === "fr" ? "/en/download" : "/telecharger"} />
     </>
   );
 }

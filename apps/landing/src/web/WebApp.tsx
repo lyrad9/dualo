@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import type { WebText } from "@/content/web";
+import { LangSelect } from "@/components/LangSelect";
 import { Logo } from "@/components/Logo";
 import { Phone } from "@/components/devices";
 import { Icon3D } from "@/components/Icon3D";
@@ -106,7 +107,7 @@ export function WebApp({ t }: { t: WebText }) {
           </>
         ) : (
           <>
-            <a href={t.otherHref} aria-label={t.otherLabel} className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-ink/60 hover:bg-ink/[0.05] hover:text-ink">{t.other}</a>
+            <LangSelect lang={t.other === "EN" ? "fr" : "en"} other={t.otherHref} />
             <a href={t.download} className="btn-secondary !text-brand inline-flex h-11 items-center px-4 text-[14px] font-semibold">{t.getApp}</a>
           </>
         )}

@@ -119,7 +119,7 @@ export function ComparePage({ d, t, only }: { d: Dict; t: CompareText; only?: "w
           </p>
         </div>
       </main>
-      <Footer d={d} />
+      <Footer d={d} other={other} />
     </>
   );
 }

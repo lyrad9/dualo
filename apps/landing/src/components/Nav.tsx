@@ -7,6 +7,7 @@ import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMe
 import { Icon3D } from "./Icon3D";
 import { Roll } from "./Download";
 import type { Dict } from "@/content/types";
+import { LangSelect } from "./LangSelect";
 import { Logo } from "./Logo";
 import { GITHUB_URL } from "@/lib/links";
 
@@ -80,14 +81,7 @@ export function Nav({ d }: { d: Dict }) {
         </NavigationMenu>
 
         <div className="flex items-center gap-1.5 justify-self-end">
-          <a
-            href={d.nav.otherHref}
-            hrefLang={d.lang === "fr" ? "en" : "fr"}
-            aria-label={d.nav.otherLabel}
-            className="hidden h-9 items-center rounded-[10px] px-2.5 text-[13px] font-semibold text-ink/60 transition-colors hover:bg-ink/[0.05] hover:text-ink lg:flex"
-          >
-            {d.nav.other}
-          </a>
+          <LangSelect lang={d.lang} other={d.nav.otherHref} className="hidden lg:inline-flex" />
           <a href={GITHUB_URL} rel="noopener" aria-label={d.nav.githubLabel} className="btn-github hidden h-10 items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-semibold text-white lg:inline-flex">
             <span aria-hidden="true" className="size-[18px] bg-current [mask:url(/logos/github.svg)_center/contain_no-repeat]" />
             {d.nav.github}
@@ -148,9 +142,7 @@ export function Nav({ d }: { d: Dict }) {
             <span aria-hidden="true" className="size-[18px] bg-current [mask:url(/logos/github.svg)_center/contain_no-repeat]" />
             {d.nav.github}
           </a>
-          <a href={d.nav.otherHref} hrefLang={d.lang === "fr" ? "en" : "fr"} aria-label={d.nav.otherLabel} className="flex h-11 items-center rounded-[12px] px-4 text-[15px] font-semibold text-ink ring-1 ring-ink/10">
-            {d.nav.other}
-          </a>
+          <LangSelect lang={d.lang} other={d.nav.otherHref} className="inline-flex h-11" />
         </div>
       </div>
     </header>
