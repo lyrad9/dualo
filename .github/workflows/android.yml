@@ -30,7 +30,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-      - run: npm ci
+      # The lock file was made that way: the same packages as the ones the app runs with.
+      - run: npm ci --legacy-peer-deps
       - run: npm run typecheck
       - run: npx expo prebuild --platform android --no-install
       # First, because it is what breaks most often.
