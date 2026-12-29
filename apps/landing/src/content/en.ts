@@ -287,7 +287,7 @@ export const en: Dict = {
     ],
   },
   footer: {
-    tagline: "Your computer and your phone, finally on the same wavelength.",
+    tagline: "Move from one device to another, with no account and no server.",
     cols: [
       { title: "Product", links: [
         ...FEATURES.en.map((f) => ({ label: f.name, href: featureHref("en", f.id) })),

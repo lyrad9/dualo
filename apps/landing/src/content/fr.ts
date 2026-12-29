@@ -288,7 +288,7 @@ export const fr: Dict = {
     ],
   },
   footer: {
-    tagline: "Ton ordinateur et ton téléphone, enfin sur la même longueur d'onde.",
+    tagline: "Passe d'un appareil à l'autre, sans compte et sans serveur.",
     cols: [
       { title: "Produit", links: [
         ...FEATURES.fr.map((f) => ({ label: f.name, href: featureHref("fr", f.id) })),
