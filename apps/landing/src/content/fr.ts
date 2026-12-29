@@ -53,7 +53,7 @@ export const fr: Dict = {
   },
   hero: {
     title: "Tous tes appareils\nenfin connectés.",
-    lead: "Fichiers, accès à distance, webcam, télécommande : Dualo relie tes appareils. Sans compte, sans serveur.",
+    lead: "Partage de fichiers, accès à distance, webcam, télécommande : Dualo relie tes appareils. Sans compte, sans serveur.",
     hintDrag: "Glisse sur le téléphone",
     hintTap: "Touche pour cliquer",
     phoneLabel: "Le pavé tactile, sur ton téléphone",
@@ -136,7 +136,7 @@ export const fr: Dict = {
       lead: "Ouvre l'adresse du PC dans le navigateur de la TV, tape le code, et l'écran du PC s'affiche. Ou fais-en un second écran.",
       tabs: [
         { key: "mirror", label: "Recopie", caption: "L'écran du PC tel quel, sur la TV, une tablette ou un autre PC." },
-        { key: "second", label: "Second écran", caption: "Un écran de plus, où tu glisses tes fenêtres. Sur Windows." },
+        { key: "second", label: "Second écran", caption: "Un écran de plus, où tu glisses tes fenêtres." },
         { key: "tv", label: "Sur la TV", caption: "Tout se règle avec les flèches de la télécommande." },
       ],
       points: [
@@ -149,9 +149,9 @@ export const fr: Dict = {
       id: "mirror",
       eyebrow: "Recopie de l'écran",
       title: "L'écran du téléphone\nsur ton PC.",
-      lead: "Montre une app, une photo ou un jeu en grand. L'écran du téléphone s'affiche en direct dans Dualo, sur Windows.",
+      lead: "Montre une app, une photo ou un jeu en grand. L'écran du téléphone s'affiche en direct dans Dualo.",
       tabs: [
-        { key: "android", label: "Android", caption: "Par câble ou par Wi-Fi. Tu autorises le PC une seule fois, Dualo te guide." },
+        { key: "android", label: "Android", caption: "Dans l'app Dualo, touche « Montrer mon écran » et accepte. Sans câble." },
         { key: "iphone", label: "iPhone", caption: "Centre de contrôle, Recopie de l'écran, puis Dualo. Rien à installer." },
       ],
       points: [
@@ -164,7 +164,7 @@ export const fr: Dict = {
       id: "webcam",
       eyebrow: "Webcam",
       title: "La caméra du téléphone\ndevient la webcam du PC.",
-      lead: "Sur Windows 11, ton téléphone devient la webcam « Dualo ». Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
+      lead: "Ton téléphone devient la webcam « Dualo ». Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
       tabs: [
         { key: "call", label: "En visio", caption: "Choisis « Dualo » dans la liste des caméras." },
       ],
@@ -310,7 +310,6 @@ export const fr: Dict = {
         { label: "GitHub", href: "https://github.com/lyrad9/dualo" },
       ] },
     ],
-    made: "Un projet de",
     rights: "Tous droits réservés.",
     lang: "Langue",
   },

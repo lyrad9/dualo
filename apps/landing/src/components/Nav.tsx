@@ -88,10 +88,9 @@ export function Nav({ d }: { d: Dict }) {
           >
             {d.nav.other}
           </a>
-          <a href={GITHUB_URL} rel="noopener" aria-label={d.nav.githubLabel} className="btn-github group hidden h-10 items-center gap-2 rounded-[12px] pl-3 pr-3.5 text-[14px] font-semibold text-white lg:inline-flex">
+          <a href={GITHUB_URL} rel="noopener" aria-label={d.nav.githubLabel} className="btn-github hidden h-10 items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-semibold text-white lg:inline-flex">
             <span aria-hidden="true" className="size-[18px] bg-current [mask:url(/logos/github.svg)_center/contain_no-repeat]" />
             {d.nav.github}
-            <svg viewBox="0 0 12 12" className="size-2.5 opacity-60 transition-transform duration-200 group-hover:-translate-y-px group-hover:translate-x-px" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4" /></svg>
           </a>
           <a href={dl} className="btn-primary inline-flex h-10 items-center rounded-[12px] px-4 text-[14px] font-semibold sm:px-[17px]">
             <Roll>{d.nav.download}</Roll>

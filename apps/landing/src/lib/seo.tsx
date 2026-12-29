@@ -50,7 +50,7 @@ export const homeLd = (lang: Lang, description: string) => [
     contactPoint: { "@type": "ContactPoint", contactType: "customer support", url: "https://github.com/lyrad9/dualo/issues", availableLanguage: ["fr", "en"] } },
   {
     "@type": "SoftwareApplication", name: "Dualo", description, keywords: KEYWORDS[lang].join(", "), inLanguage: lang, url: SITE + (lang === "fr" ? "/" : "/en"), image: `${SITE}/og/home-${lang}.jpg`,
-    applicationCategory: "UtilitiesApplication", operatingSystem: "Windows 10, Windows 11", downloadUrl: SITE + (lang === "fr" ? "/telecharger" : "/en/download"),
+    applicationCategory: "UtilitiesApplication", operatingSystem: "Windows, macOS, Linux", downloadUrl: SITE + (lang === "fr" ? "/telecharger" : "/en/download"),
     license: "https://www.gnu.org/licenses/gpl-3.0.html", publisher: { "@id": `${SITE}/#org` },
   },
 ];

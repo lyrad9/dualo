@@ -57,7 +57,6 @@ export type Dict = {
   footer: {
     tagline: string;
     cols: { title: string; links: { label: string; href: string; soon?: boolean }[] }[];
-    made: string;
     rights: string;
     lang: string;
   };

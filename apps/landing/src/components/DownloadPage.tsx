@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Dict } from "@/content/types";
-import { LINUX_URL, MAC_URL, PLAY_URL, WINDOWS_URL, webUrl } from "@/lib/links";
+import { LINUX_URL, MAC_URL, OTHER_FILES, PLAY_URL, WINDOWS_URL, webUrl } from "@/lib/links";
 import { Nav } from "./Nav";
 import { Footer } from "./Footer";
 import { AppleIcon, LinuxIcon, PlayIcon, Roll, WindowsIcon } from "./Download";
@@ -62,7 +62,7 @@ export function DownloadPage({ d }: { d: Dict }) {
                   </h2>
                   <p className="mt-1.5 flex-1 text-[14px] leading-relaxed text-muted">{p.detail}</p>
                   {href ? (
-                    <a href={href} rel="noopener" className="btn-primary mt-6 inline-flex h-12 items-center justify-center rounded-[14px] px-4 text-[15px] font-semibold">
+                    <a href={href} rel="nofollow" className="btn-primary mt-6 inline-flex h-12 items-center justify-center rounded-[14px] px-4 text-[15px] font-semibold">
                       <Roll>{p.cta}</Roll>
                     </a>
                   ) : (
@@ -70,6 +70,14 @@ export function DownloadPage({ d }: { d: Dict }) {
                       {t.soon}
                     </span>
                   )}
+                  {/* Ligne gardée sur chaque carte pour que les boutons restent alignés. */}
+                  <p className="mt-3 flex min-h-5 justify-center gap-4 text-[13px] font-medium max-sm:empty:hidden">
+                    {OTHER_FILES[p.id]?.map((f) => (
+                      <a key={f.href} href={f.href} rel="nofollow" className="text-brand hover:underline">
+                        {f.name}
+                      </a>
+                    ))}
+                  </p>
                 </div>
               );
             })}

@@ -52,7 +52,7 @@ export const en: Dict = {
   },
   hero: {
     title: "All your devices\nfinally connected.",
-    lead: "Files, remote access, webcam, remote control: Dualo links your devices. No account, no server.",
+    lead: "File sharing, remote access, webcam, remote control: Dualo links your devices. No account, no server.",
     hintDrag: "Drag on the phone",
     hintTap: "Tap to click",
     phoneLabel: "The trackpad, on your phone",
@@ -135,7 +135,7 @@ export const en: Dict = {
       lead: "Open the PC's address in the TV's browser, type the code, and the PC screen appears. Or make it a second screen.",
       tabs: [
         { key: "mirror", label: "Mirror", caption: "The PC screen as it is, on a TV, a tablet or another PC." },
-        { key: "second", label: "Second screen", caption: "One more screen, to drag your windows onto. On Windows." },
+        { key: "second", label: "Second screen", caption: "One more screen, to drag your windows onto." },
         { key: "tv", label: "On the TV", caption: "Everything works with the remote's arrow keys." },
       ],
       points: [
@@ -148,9 +148,9 @@ export const en: Dict = {
       id: "mirror",
       eyebrow: "Screen mirroring",
       title: "Your phone screen\non your PC.",
-      lead: "Show an app, a photo or a game on the big screen. Your phone's screen appears live in Dualo, on Windows.",
+      lead: "Show an app, a photo or a game on the big screen. Your phone's screen appears live in Dualo.",
       tabs: [
-        { key: "android", label: "Android", caption: "By cable or over Wi-Fi. You approve the PC once, and Dualo guides you." },
+        { key: "android", label: "Android", caption: "In the Dualo app, tap “Show my screen” and accept. No cable." },
         { key: "iphone", label: "iPhone", caption: "Control Center, Screen Mirroring, then Dualo. Nothing to install." },
       ],
       points: [
@@ -163,7 +163,7 @@ export const en: Dict = {
       id: "webcam",
       eyebrow: "Webcam",
       title: "Your phone's camera\nbecomes your PC's webcam.",
-      lead: "On Windows 11, your phone becomes the “Dualo” webcam. It shows up in Meet, Teams and Zoom like any other camera.",
+      lead: "Your phone becomes the “Dualo” webcam. It shows up in Meet, Teams and Zoom like any other camera.",
       tabs: [
         { key: "call", label: "On a call", caption: "Pick “Dualo” in the camera list." },
       ],
@@ -309,7 +309,6 @@ export const en: Dict = {
         { label: "GitHub", href: "https://github.com/lyrad9/dualo" },
       ] },
     ],
-    made: "A project by",
     rights: "All rights reserved.",
     lang: "Language",
   },

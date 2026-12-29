@@ -16,7 +16,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
       description: "Vois l'écran de ton PC en direct sur ton téléphone, bouge la souris du doigt et tape au clavier. Android et iPhone, sans compte.",
       h1: "Contrôle ton PC depuis ton téléphone",
       lead: "L'écran du PC s'affiche en direct sur le téléphone. Ton doigt devient la souris, ton clavier tape sur le PC.",
-      steps: ["Installe Dualo sur ton PC Windows.", "Scanne le code avec ton téléphone et autorise-le sur le PC.", "Active le pilotage dans les réglages, puis touche Piloter."],
+      steps: ["Installe Dualo sur ton PC.", "Scanne le code avec ton téléphone et autorise-le sur le PC.", "Active le pilotage dans les réglages, puis touche Piloter."],
       faq: [
         { q: "Faut-il une app sur le téléphone ?", a: "Non. Chrome ou Safari suffit, sur Android comme sur iPhone." },
         { q: "Est-ce que ça passe par Internet ?", a: "Non, tout reste sur ton Wi-Fi. Internet ne sert que si tu ouvres l'accès hors de chez toi." },
@@ -65,10 +65,10 @@ export const PAGES: Record<"fr" | "en", Pages> = {
     },
     mirror: {
       title: "Afficher l'écran de son téléphone sur PC · Dualo",
-      description: "Recopie l'écran de ton Android ou de ton iPhone sur ton PC Windows, en direct. Capture une image ou filme en un clic.",
+      description: "Recopie l'écran de ton Android ou de ton iPhone sur ton PC, en direct. Capture une image ou filme en un clic.",
       h1: "Affiche l'écran de ton téléphone sur ton PC",
-      lead: "Montre une app, une photo ou un jeu en grand, en direct sur Windows. Et enregistre l'écran en un clic.",
-      steps: ["Installe Dualo sur ton PC et ouvre Écran.", "Android : autorise le PC, par câble ou par Wi-Fi.", "iPhone : Centre de contrôle, Recopie de l'écran, puis Dualo."],
+      lead: "Montre une app, une photo ou un jeu en grand, en direct sur ton PC. Et enregistre l'écran en un clic.",
+      steps: ["Installe Dualo sur ton PC et ouvre Écran.", "Android : ouvre l'app Dualo, touche « Montrer mon écran » et accepte.", "iPhone : Centre de contrôle, Recopie de l'écran, puis Dualo."],
       faq: [
         { q: "Faut-il installer une app sur l'iPhone ?", a: "Non. La recopie passe par AirPlay, déjà présent sur l'iPhone." },
         { q: "Puis-je filmer l'écran du téléphone ?", a: "Oui. Les images et les vidéos sont enregistrées sur le PC." },
@@ -78,7 +78,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
     },
     webcam: {
       title: "Utiliser son téléphone comme webcam sur PC · Dualo",
-      description: "Transforme ton Android ou ton iPhone en webcam sans fil pour Windows 11. Visible dans Meet, Teams et Zoom, sans app sur le téléphone.",
+      description: "Transforme ton Android ou ton iPhone en webcam sans fil pour ton PC. Visible dans Meet, Teams et Zoom, sans app sur le téléphone.",
       h1: "Utilise ton téléphone comme webcam",
       lead: "Ton téléphone devient la webcam « Dualo » de ton PC. Elle apparaît dans Meet, Teams et Zoom comme n'importe quelle caméra.",
       steps: ["Installe Dualo sur ton PC et active la webcam.", "Ouvre Webcam sur le téléphone, puis autorise la caméra.", "Choisis « Dualo » dans la liste des caméras de ta visio."],
@@ -109,7 +109,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
       description: "See your PC's screen live on your phone, move the mouse with your finger and type on it. Android and iPhone, no account.",
       h1: "Control your PC from your phone",
       lead: "The PC's screen shows live on the phone. Your finger becomes the mouse, your keyboard types on the PC.",
-      steps: ["Install Dualo on your Windows PC.", "Scan the code with your phone and allow it on the PC.", "Turn on remote control in the settings, then tap Control."],
+      steps: ["Install Dualo on your PC.", "Scan the code with your phone and allow it on the PC.", "Turn on remote control in the settings, then tap Control."],
       faq: [
         { q: "Do I need an app on the phone?", a: "No. Chrome or Safari is enough, on Android and iPhone." },
         { q: "Does it go through the internet?", a: "No, everything stays on your Wi-Fi. The internet is only used if you open access away from home." },
@@ -158,10 +158,10 @@ export const PAGES: Record<"fr" | "en", Pages> = {
     },
     mirror: {
       title: "Mirror your phone screen to your PC, Android and iPhone · Dualo",
-      description: "Show your Android or iPhone screen live on your Windows PC. Take a picture or record it in one click.",
+      description: "Show your Android or iPhone screen live on your PC. Take a picture or record it in one click.",
       h1: "Show your phone's screen on your PC",
-      lead: "Show an app, a photo or a game in full size, live on Windows. And record the screen in one click.",
-      steps: ["Install Dualo on your PC and open Screen.", "Android: allow the PC, by cable or over Wi-Fi.", "iPhone: Control Center, Screen Mirroring, then Dualo."],
+      lead: "Show an app, a photo or a game in full size, live on your PC. And record the screen in one click.",
+      steps: ["Install Dualo on your PC and open Screen.", "Android: open the Dualo app, tap “Show my screen” and accept.", "iPhone: Control Center, Screen Mirroring, then Dualo."],
       faq: [
         { q: "Do I need an app on the iPhone?", a: "No. Mirroring uses AirPlay, already on the iPhone." },
         { q: "Can I record the phone's screen?", a: "Yes. Pictures and videos are saved on the PC." },
@@ -171,7 +171,7 @@ export const PAGES: Record<"fr" | "en", Pages> = {
     },
     webcam: {
       title: "Use your phone as a webcam on PC · Dualo",
-      description: "Turn your Android or iPhone into a wireless webcam for Windows 11. Shows up in Meet, Teams and Zoom, no app on the phone.",
+      description: "Turn your Android or iPhone into a wireless webcam for your PC. Shows up in Meet, Teams and Zoom, no app on the phone.",
       h1: "Use your phone as a webcam",
       lead: "Your phone becomes your PC's \"Dualo\" webcam. It shows up in Meet, Teams and Zoom like any other camera.",
       steps: ["Install Dualo on your PC and turn on the webcam.", "Open Webcam on the phone, then allow the camera.", "Pick \"Dualo\" in your call's list of cameras."],
