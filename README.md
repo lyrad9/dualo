@@ -4,9 +4,9 @@
 
 # Dualo
 
-**Tout ton PC. Depuis ton téléphone.**
+**Tous tes appareils enfin connectés.**
 
-Prends le contrôle de ton PC, échange tes fichiers, sers-toi du téléphone comme webcam.<br />
+Partage de fichiers, accès à distance, webcam, télécommande : Dualo relie tes appareils.<br />
 Sans compte, sans serveur : tout passe par ton Wi-Fi.
 
 [![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-2e5bff?style=flat-square)](LICENSE)
