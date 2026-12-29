@@ -32,6 +32,7 @@ class ScreenEncoder(
   init {
     try {
       val able = codec.codecInfo.getCapabilitiesForType(TYPE).videoCapabilities
+        ?: throw IllegalStateException("no video encoder")
       val fitted = listOf(1920, 1600, 1280, 960).firstNotNullOfOrNull { longest ->
         val scale = minOf(1.0, longest.toDouble() / maxOf(screenWidth, screenHeight))
         val w = down(screenWidth * scale, able.widthAlignment)
