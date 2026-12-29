@@ -23,6 +23,12 @@ export function Footer({ d }: { d: Dict }) {
               <span className="text-[22px] font-semibold tracking-[-0.02em]">dualo</span>
             </a>
             <p className="mt-5 max-w-[320px] text-[16px] leading-relaxed text-white/60">{f.tagline}</p>
+            <p className="mt-6 text-[15px] text-white/60">
+              Made by{" "}
+              <a href="https://www.lyrad.dev" rel="noopener" className="bg-[linear-gradient(90deg,var(--color-aqua),var(--color-brand))] bg-[length:100%_2px] bg-left-bottom bg-no-repeat pb-1 font-semibold text-white transition-opacity hover:opacity-80">
+                Daryl Ngako
+              </a>
+            </p>
           </div>
 
           <nav className="grid grid-cols-2 gap-10 sm:grid-cols-3" aria-label={fr ? "Pied de page" : "Footer"}>
