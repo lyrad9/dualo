@@ -32,13 +32,13 @@ export function Nav({ d }: { d: Dict }) {
     <header className="fixed inset-x-0 top-0 z-50 px-4 pt-3">
       {/* Flou progressif sur toute la largeur : ce qui passe sous la barre est flouté. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[92px] backdrop-blur-xl [mask-image:linear-gradient(180deg,#000_55%,transparent)] bg-[linear-gradient(180deg,rgb(246_247_251/0.7),rgb(246_247_251/0))]" />
-      {/* Trois colonnes : logo à gauche, liens au centre exact, langue et bouton à droite. */}
+      {/* Logo à gauche, langue et boutons à droite, liens à égale distance des deux. */}
       <div
-        className={`glass mx-auto flex h-14 max-w-[1100px] items-center justify-between lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] rounded-[18px] px-2 transition-shadow duration-300 ${
+        className={`glass mx-auto flex h-14 max-w-[1100px] items-center justify-between rounded-[18px] px-2 transition-shadow duration-300 ${
           scrolled ? "shadow-[0_0_0_1px_rgb(11_16_32/0.06),0_8px_24px_-8px_rgb(11_16_32/0.12)]" : "shadow-[0_0_0_1px_rgb(11_16_32/0.05)]"
         }`}
       >
-        <a href={home} aria-label="Dualo" className="ml-2 justify-self-start">
+        <a href={home} aria-label="Dualo" className="ml-2">
           <Logo />
         </a>
 
@@ -80,7 +80,7 @@ export function Nav({ d }: { d: Dict }) {
           </NavigationMenuList>
         </NavigationMenu>
 
-        <div className="flex items-center gap-1.5 justify-self-end">
+        <div className="flex items-center gap-1.5">
           <LangSelect lang={d.lang} other={d.nav.otherHref} className="hidden lg:inline-flex" />
           <a href={GITHUB_URL} rel="noopener" aria-label={d.nav.githubLabel} className="btn-github hidden h-10 items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-semibold text-white lg:inline-flex">
             <span aria-hidden="true" className="size-[18px] bg-current [mask:url(/logos/github.svg)_center/contain_no-repeat]" />
