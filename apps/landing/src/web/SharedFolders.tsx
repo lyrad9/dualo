@@ -107,6 +107,10 @@ function Browser({ t, s, link, kit, name, path, go, file, look }: Props & { name
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [link, on, turn]);
   const crumbs = [name, ...path.slice(1), ...(file ? [file] : [])];
+  const here = path.length > 1 ? path[path.length - 1] : name;
+  // un dossier entier refusé : celui qui est ouvert, ou l'un de ceux qu'il contient
+  const refused = s.asks[JSON.stringify(path)] === "no" ? here
+    : Array.isArray(list) ? list.find((e) => e.d && s.asks[JSON.stringify([...path, e.n])] === "no")?.n : undefined;
   const jump = (i: number) => (i === path.length - 1 ? look(null) : go(path.slice(0, i + 1)));
 
   return (
@@ -125,8 +129,10 @@ function Browser({ t, s, link, kit, name, path, go, file, look }: Props & { name
             ))}
           </BreadcrumbList>
         </Breadcrumb>
-        {file && <Get t={t} s={s} link={link} kit={kit} name={file} path={[...path, file]} />}
+        {file ? <Get t={t} s={s} link={link} kit={kit} name={file} path={[...path, file]} />
+          : Array.isArray(list) && list.length > 0 && <Get t={t} s={s} link={link} kit={kit} name={here} path={path} whole="all" />}
       </div>
+      {!file && refused && <p role="alert" className="border-b border-line bg-red-50 px-5 py-2.5 text-[14px] text-red-700">{f.noZip.replace("{n}", refused)}</p>}
       {!on && <p role="status" className="border-b border-line bg-amber-50 px-5 py-2.5 text-[14px]">{t.lost}</p>}
       {file && <div className="flex min-h-0 flex-1 bg-sunken"><Look t={t} s={s} link={link} path={[...path, file]} /></div>}
       {/* la liste reste en place sous le fichier ouvert : on retrouve sa position en revenant */}
@@ -144,10 +150,13 @@ function Browser({ t, s, link, kit, name, path, go, file, look }: Props & { name
               {list.slice(0, MAX_ENTRIES).map((e) => (
                 <li key={e.n} className="min-w-0">
                   {e.d ? (
-                    <button type="button" onClick={() => go([...path, e.n])} disabled={!on} className="web-tile group w-full text-left disabled:opacity-50">
-                      <span className="web-tile-box"><FolderIcon className="size-[58%]" /></span>
-                      <span title={e.n} className="mt-2.5 block truncate text-[14px] font-semibold">{e.n}</span>
-                    </button>
+                    <>
+                      <button type="button" onClick={() => go([...path, e.n])} disabled={!on} className="web-tile group w-full text-left disabled:opacity-50">
+                        <span className="web-tile-box"><FolderIcon className="size-[58%]" /></span>
+                        <span title={e.n} className="mt-2.5 block truncate text-[14px] font-semibold">{e.n}</span>
+                      </button>
+                      <div className="mt-1.5 flex justify-end"><span className="web-get"><Get t={t} s={s} link={link} kit={kit} name={e.n} path={[...path, e.n]} whole="get" /></span></div>
+                    </>
                   ) : <FileTile t={t} s={s} link={link} kit={kit} e={e} path={[...path, e.n]} onOpen={() => look(e.n)} />}
                 </li>
               ))}
@@ -166,13 +175,13 @@ function track(s: State, path: string[]) {
   return { item, ask, pct, moving: item?.state === "move", ready: ask !== "wait" && item?.state === "done" };
 }
 
-/** Enregistre le fichier : aussitôt s'il est déjà là, sinon dès son arrivée. */
-function Get({ t, s, link, kit, name, path }: Props & { name: string; path: string[] }) {
+/** Enregistre le fichier, ou le dossier entier en ZIP (`whole`) : aussitôt s'il est déjà là, sinon dès son arrivée. */
+function Get({ t, s, link, kit, name, path, whole }: Props & { name: string; path: string[]; whole?: "all" | "get" }) {
   const { item, ask, pct, moving, ready } = track(s, path);
   const busy = ask === "wait" || moving;
-  const label = ask === "wait" ? t.folders.asked : moving ? `${pct} %` : ready ? (item!.saved ? t.saved : item!.view ? t.folders.get : t.save) : t.folders.get;
+  const label = ask === "wait" ? (whole ? t.folders.packing : t.folders.asked) : moving ? `${pct} %` : ready ? (item!.saved ? t.saved : item!.view ? t.folders.get : t.save) : t.folders[whole ?? "get"];
   return (
-    <button type="button" aria-label={`${label} · ${name}`} disabled={busy || (!ready && s.phase !== "on")} onClick={() => (ready ? kit.save(item!) : link.pull(path))} className="web-act justify-center tabular-nums disabled:opacity-60">
+    <button type="button" aria-label={`${label} · ${name}`} disabled={busy || (!ready && s.phase !== "on")} onClick={() => (ready ? kit.save(item!) : link.pull(path, false, !!whole))} className="web-act justify-center tabular-nums disabled:opacity-60">
       {label}
     </button>
   );

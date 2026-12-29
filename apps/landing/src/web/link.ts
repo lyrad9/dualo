@@ -5,6 +5,7 @@
  */
 import { MAX_ENTRIES, pickFolder, sorted, type Dir, type Entry } from "./folders";
 import { thumbnail } from "./preview";
+import { zipFolder } from "./zip";
 
 export type Phase = "opening" | "waiting" | "expired" | "asking" | "joining" | "connecting" | "on" | "lost" | "refused" | "badcode" | "failed" | "offline";
 
@@ -38,7 +39,7 @@ type Ctl =
   | { t: "share"; list: Share[] }
   | { t: "ls"; q: string; path: string[] }
   | { t: "lsr"; q: string; list: Entry[]; end: boolean; ok: boolean }
-  | { t: "pull"; q: string; path: string[] }
+  | { t: "pull"; q: string; path: string[]; d?: 1 } // d : le dossier entier, en ZIP
   | { t: "peek"; q: string; path: string[] }
   | { t: "pic"; q: string; url: string }
   | { t: "no"; q: string }
@@ -379,10 +380,18 @@ export class Link {
     }
     this.send({ t: "lsr", q, list: part, end: true, ok });
   }
-  private async give(q: string, path: unknown) {
+  private async give(q: string, path: unknown, whole: boolean) {
     const dc = this.dc;
     try {
       const names = path as string[];
+      if (whole) {
+        const dir = await this.at(path);
+        const name = names.length > 1 ? names[names.length - 1] : this.state.mine.find((s) => s.id === names[0])!.name;
+        const zip = await zipFolder(dir, () => this.dc === dc && this.dirs.has(names[0]));
+        if (this.dc === dc && this.dirs.has(names[0])) this.addFiles([new File([zip], `${name}.zip`, { type: "application/zip" })], q);
+        else if (this.dc === dc) this.send({ t: "no", q });
+        return;
+      }
       const file = await (await this.at(names.slice(0, -1))).file(names[names.length - 1]);
       if (this.dc === dc) this.addFiles([file], q);
     } catch { if (this.dc === dc) this.send({ t: "no", q }); }
@@ -398,13 +407,13 @@ export class Link {
       this.send({ t: "ls", q, path });
     });
   }
-  /** Demande un fichier d'un dossier de l'autre appareil ; il arrive comme un envoi ordinaire. */
-  pull(path: string[], view = false) {
+  /** Demande un fichier d'un dossier de l'autre appareil, ou le dossier entier (`whole`) ; il arrive comme un envoi ordinaire. */
+  pull(path: string[], view = false, whole = false) {
     if (this.dc?.readyState !== "open") return;
     const q = hex(), key = JSON.stringify(path);
     this.pulls.set(q, { key, view });
     this.set({ asks: { ...this.state.asks, [key]: "wait" } });
-    this.send({ t: "pull", q, path });
+    this.send({ t: "pull", q, path, ...(whole ? { d: 1 as const } : {}) });
   }
   /** L'aperçu d'une image de l'autre appareil, ou "" s'il n'y en a pas. Trois demandes à la fois, la dernière image affichée d'abord. */
   async peek(path: string[], wanted: () => boolean): Promise<string> {
@@ -577,7 +586,7 @@ export class Link {
       return this.set({ theirs: list, asks: {} });
     }
     if (m.t === "ls") return void this.reply(String(m.q), m.path);
-    if (m.t === "pull") return void this.give(String(m.q), m.path);
+    if (m.t === "pull") return void this.give(String(m.q), m.path, m.d === 1);
     if (m.t === "peek") return this.draw(String(m.q), m.path);
     if (m.t === "pic") return this.looks.get(m.q)?.(/^data:image\/jpeg;base64,[\w+/=]{1,50000}$/.test(m.url) ? m.url : "");
     if (m.t === "lsr") {

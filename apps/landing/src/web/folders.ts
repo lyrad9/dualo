@@ -4,7 +4,8 @@
  */
 export type Entry = { n: string; d?: 1; s?: number };
 export interface Dir {
-  list(): Promise<Entry[]>;
+  /** Au plus `max` éléments ; un de plus que MAX_ENTRIES suffit pour savoir que la liste est coupée. */
+  list(max?: number): Promise<Entry[]>;
   dir(name: string): Promise<Dir>;
   file(name: string): Promise<File>;
 }
@@ -19,12 +20,12 @@ type Picker = { showDirectoryPicker?: (o: { mode: "read" }) => Promise<Handle> }
 
 function live(h: Handle): Dir {
   return {
-    async list() {
+    async list(max = MAX_ENTRIES + 1) {
       const all: (FileSystemDirectoryHandle | FileSystemFileHandle)[] = [];
       for await (const e of h.values()) {
         if (hidden(e.name)) continue;
         all.push(e);
-        if (all.length > MAX_ENTRIES) break;
+        if (all.length >= max) break;
       }
       const out: Entry[] = [];
       for (let i = 0; i < all.length; i += 64) {
@@ -49,7 +50,7 @@ function live(h: Handle): Dir {
 type Tree = Map<string, Tree | File>;
 function fixed(t: Tree): Dir {
   return {
-    list: async () => Array.from(t, ([n, v]): Entry => (v instanceof File ? { n, s: v.size } : { n, d: 1 })).slice(0, MAX_ENTRIES + 1),
+    list: async (max = MAX_ENTRIES + 1) => Array.from(t, ([n, v]): Entry => (v instanceof File ? { n, s: v.size } : { n, d: 1 })).slice(0, max),
     async dir(n) {
       const v = t.get(n);
       if (!v || v instanceof File) throw missing();
